@@ -52,15 +52,10 @@ async function getDatabase() {
       if (!userColumns.some((column) => column.name === 'success_email_enabled')) {
         database.run('ALTER TABLE users ADD COLUMN success_email_enabled INTEGER NOT NULL DEFAULT 0')
       }
-      // 抖音数字 uid。douyin.ts 的 start() 会先用 device_id=0 请求 imdesktop 自举 uid，
-      // 该请求必然返回「用户未登录」，因此在 Bot 构造时显式传入 uid 才能连上。
       const accountColumns = rows(database, 'PRAGMA table_info(accounts)')
       if (!accountColumns.some((column) => column.name === 'douyin_uid')) {
         database.run("ALTER TABLE accounts ADD COLUMN douyin_uid TEXT NOT NULL DEFAULT ''")
       }
-      // 桌面设备身份 { guid, deviceId, installId }（douyin.ts 0.6.5+）。
-      // 不落库的话每次 Bot.start() 都会重新 device_register 签发新设备，
-      // 身份不稳定容易触发 MFA；存下来下次直接注入复用。
       if (!accountColumns.some((column) => column.name === 'douyin_device')) {
         database.run("ALTER TABLE accounts ADD COLUMN douyin_device TEXT NOT NULL DEFAULT ''")
       }
@@ -134,6 +129,7 @@ function toAccount(row) {
   }
   const cookies = read(row.cookies, 'Cookie 数据', [])
   const targetNames = read(row.target_names, '目标会话数据', [])
+  const douyinDevice = normalizeDevice(row.douyin_device)
   return {
     id: Number(row.id),
     userId: String(row.user_id),
@@ -142,31 +138,17 @@ function toAccount(row) {
     targetNames: Array.isArray(targetNames) ? targetNames : [],
     messageTemplate: String(row.message_template || ''),
     douyinUid: String(row.douyin_uid || ''),
-    douyinDevice: normalizeDevice(row.douyin_device),
+    douyinDevice,
     ...(problems.length ? { invalid: problems.join('；') } : {}),
   }
 }
 
-/**
- * 设备身份规范化：只认 deviceId 为非零数字串的完整三元组，其余一律视为没有。
- * 设备只是免注册的优化项，损坏时退回让 SDK 重新注册即可，不必报错。
- */
-export function normalizeDevice(value) {
-  let device = value
-  if (typeof device === 'string') {
-    if (!device.trim()) return undefined
-    try {
-      device = JSON.parse(device)
-    } catch {
-      return undefined
-    }
+function normalizeDevice(value) {
+  if (typeof value === 'string') {
+    try { value = JSON.parse(value) } catch { return undefined }
   }
-  if (!device || typeof device !== 'object') return undefined
-  const deviceId = String(device.deviceId ?? '')
-  const installId = String(device.installId ?? '')
-  const guid = String(device.guid ?? '')
-  if (!/^\d+$/.test(deviceId) || deviceId === '0' || !installId || !guid) return undefined
-  return { guid, deviceId, installId }
+  const deviceId = String(value?.deviceId || '')
+  return /^[1-9]\d*$/.test(deviceId) ? { deviceId } : undefined
 }
 
 function serializeDevice(value) {
@@ -208,7 +190,6 @@ export async function setAccountUid(id, douyinUid) {
   }, true)
 }
 
-/** 记录账号的设备身份（SDK 首次注册新设备后写入，下次启动直接复用） */
 export async function setAccountDevice(id, douyinDevice) {
   return run((database) => {
     database.run('UPDATE accounts SET douyin_device = ? WHERE id = ?', [serializeDevice(douyinDevice), Number(id)])

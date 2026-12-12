@@ -1,11 +1,10 @@
 import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
-import { login } from 'douyin.ts'
 import { createAdminSession, revokeAdminSessions, handleAdminRequest } from './admin-web.js'
 import { getConfig } from './config.js'
-import { addAccount, getUserNotificationSettings, listAccounts, normalizeDevice, setUserEmail, setUserSuccessEmailEnabled, updateAccount } from './database.js'
+import { addAccount, getUserNotificationSettings, listAccounts, setUserEmail, setUserSuccessEmailEnabled, updateAccount } from './database.js'
 import { isValidEmail, parseCookies, parseTargetNames, validateTemplate } from './account-setup.js'
-import { toCookieArray, createSdkLog, getBot, listFriends, closeBot, toCookieHeader, formatSdkError } from './douyin.js'
+import { toCookieArray, getBot, loginWithQr, closeBot, toCookieHeader, formatError } from './douyin.js'
 import { SETUP_CSS, MESSAGE_CSS, heroHtml } from './web-theme.js'
 import { TEMPLATE_EDITOR_CSS, templateEditorHtml, templateEditorScript } from './template-editor.js'
 import { createTemplateSession, revokeTemplateSessions, handleTemplateRequest } from './template-web.js'
@@ -140,11 +139,11 @@ function getBaseUrl(config) {
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1'])
 let plainHttpWarned = ''
 
-/** 配置页会提交 Cookie、短信验证码甚至抖音密码，非本机的 http 地址上这些都是明文 */
+/** 配置页会提交 Cookie 和短信验证码，非本机的 http 地址上这些都是明文 */
 function warnPlainHttp(url) {
   if (url.protocol !== 'http:' || LOOPBACK_HOSTS.has(url.hostname) || plainHttpWarned === url.origin) return
   plainHttpWarned = url.origin
-  logger.warn(`[抖音续火] 网页链接使用明文 HTTP（${url.origin}）：Cookie、验证码和密码会以明文传输，公网或不可信网络请改用 HTTPS 反向代理`)
+  logger.warn(`[抖音续火] 网页链接使用明文 HTTP（${url.origin}）：Cookie 和验证码会以明文传输，公网或不可信网络请改用 HTTPS 反向代理`)
 }
 
 function getWebState(config) {
@@ -178,7 +177,7 @@ function registerMountedRoutes() {
   app.quiet.push(webState.prefix, '/favicon.ico', '/hybridaction/')
   app.use(webState.prefix, (req, res, next) => {
     const pathname = new URL(req.originalUrl, 'http://localhost').pathname
-    handleTemplateRequest(req, res, pathname, webState.prefix, getSession, readJsonBody, resolveTemplateAccount)
+    handleTemplateRequest(req, res, pathname, webState.prefix, getSession, readJsonBody)
       .then(handled => handled || handleAdminRequest(req, res, pathname, webState.prefix, createSetupLink, readJsonBody))
       .then((handled) => { if (!handled) next() }).catch(next)
   })
@@ -209,7 +208,7 @@ function startStandaloneServer() {
 
 async function handleStandaloneRequest(req, res) {
   const url = new URL(req.url || '/', 'http://localhost')
-  if (await handleTemplateRequest(req, res, url.pathname, webState.prefix, getSession, readJsonBody, resolveTemplateAccount)) return
+  if (await handleTemplateRequest(req, res, url.pathname, webState.prefix, getSession, readJsonBody)) return
   if (await handleAdminRequest(req, res, url.pathname, webState.prefix, createSetupLink, readJsonBody)) return
   const page = new RegExp(`^${webState.prefix}/setup/([a-f0-9]{64})$`).exec(url.pathname)
   const api = new RegExp(`^${webState.prefix}/api/setup/([a-f0-9]{64})$`).exec(url.pathname)
@@ -285,17 +284,12 @@ async function handleSessionList(token, body, res) {
 
 async function loadSessionList(token, session, body, cookies, res) {
   const stored = session.accountId === undefined ? undefined : (await listAccounts(session.userId)).find((item) => item.id === session.accountId)
-  const scan = scanSessions.get(token)
-  const header = toCookieHeader(cookies)
-  const fromScan = scan?.status === 'success' && header === toCookieHeader(scan.cookies)
-  const fromStored = !fromScan && stored && header === toCookieHeader(stored.cookies)
   const placeholder = {
     id: `setup:${token}`,
     userId: session.userId,
     name: String(body?.name || '').trim() || '当前账号',
     cookies,
-    douyinUid: fromScan ? scan.userId : fromStored ? stored.douyinUid : '',
-    douyinDevice: fromScan ? scan.device : fromStored ? stored.douyinDevice : undefined,
+    ...resolveCookieIdentity(token, cookies, stored),
   }
   let bot
   try {
@@ -305,43 +299,15 @@ async function loadSessionList(token, session, body, cookies, res) {
   }
 
   try {
-    const self = String(bot.id || '')
-    const [friends, groups] = await Promise.all([
-      listFriends(bot),
-      bot.grp.list(),
-    ])
-    const items = []
-    const seen = new Set()
-    const push = (name, chatId, type, lastMessage, uid) => {
-      const key = String(name || '').trim()
-      if (!key || !chatId || seen.has(chatId)) return
-      // 自己与自己的会话：好友会话两端 uid 都是自己，发给它必被 invalid receiverId 拒绝
-      if (type === 'friend' && String(uid) === self) return
-      seen.add(chatId)
-      items.push({ name: key, chatId, type, hasHistory: Boolean(lastMessage) })
-    }
-    for (const friend of friends) push(friend.nickname, friend.chatId, 'friend', friend.lastMessage, friend.uid)
-    for (const group of groups) push(group.name, group.chatId, 'group', group.lastMessageTime)
+    const items = await bot.list()
     items.sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name, 'zh') : a.type === 'group' ? -1 : 1))
-    return sendJson(res, 200, { ok: true, items })
+    return sendJson(res, 200, { ok: true, items, warning: bot.warning })
   } catch (error) {
     logger.error('[抖音续火] 拉取会话列表失败', error)
-    return sendJson(res, 400, { ok: false, message: `拉取会话列表失败：${formatSdkError(error)}` })
+    return sendJson(res, 400, { ok: false, message: `拉取会话列表失败：${formatError(error)}` })
   } finally {
     closeBot(placeholder.id)
   }
-}
-
-/** 表情选择器复用扫码或已保存的账号身份；使用独立短期连接。 */
-async function resolveTemplateAccount(session, body, token) {
-  const cookies = await resolveSubmittedCookies(session, body)
-  if (!cookies.length) throw new Error('请先扫码获取 Cookie，或粘贴 Cookie JSON')
-  const stored = session.accountId === undefined ? undefined : (await listAccounts(session.userId)).find(item => item.id === session.accountId)
-  const scan = scanSessions.get(token)
-  const header = toCookieHeader(cookies)
-  const fromScan = scan?.status === 'success' && header === toCookieHeader(scan.cookies)
-  const fromStored = !fromScan && stored && header === toCookieHeader(stored.cookies)
-  return { name: String(body.name || stored?.name || '当前账号'), cookies, douyinUid: fromScan ? scan.userId : fromStored ? stored.douyinUid : '', douyinDevice: fromScan ? scan.device : fromStored ? stored.douyinDevice : undefined }
 }
 
 /**
@@ -368,29 +334,50 @@ async function resolveSubmittedCookies(session, body) {
 async function handleScanStart(token, res) {
   const session = getSession(token)
   if (!session) return sendJson(res, 404, { ok: false, message: '链接无效或已过期，请重新发送命令。' })
-  // login() 无法中断，频控退避和验证会延长轮询；限制频率，避免连点堆积并发登录
   const now = Date.now()
   if (session.scanStartedAt && now - session.scanStartedAt < SCAN_RESTART_INTERVAL_MS) {
     return sendJson(res, 429, { ok: false, message: '操作太频繁，请几秒后再获取二维码。' })
   }
   session.scanStartedAt = now
-  try {
-    const result = await startScanSession(token, { force: true })
-    sendJson(res, 200, { ok: true, ...result })
-  } catch (error) {
-    logger.error('[抖音续火] 启动扫码登录失败', error)
-    sendJson(res, 400, { ok: false, message: formatSdkError(error) })
-  }
+  closeScanSession(token)
+  const scan = { status: 'starting', message: 'JumpByte 正在获取二维码…' }
+  scanSessions.set(token, scan)
+  loginWithQr(token, (event, write) => {
+    if (event.event === 'qr') {
+      scan.qr = 'data:image/png;base64,' + event.png
+      scan.status = 'waiting'
+      scan.message = '请用抖音 App 扫码登录。'
+    } else if (event.event === 'scanned') {
+      scan.status = 'scanned'
+      scan.message = '已扫码，请在手机上确认。'
+    } else if (event.event === 'sms') {
+      scan.status = 'mfa'
+      scan.message = '请填写短信验证码完成二次验证。'
+      scan.mfa = { kind: 'sms', resolve: write }
+    }
+  }).then(result => {
+    scan.cookies = toCookieArray(result.Cookie)
+    if (!scan.cookies.length || !/^[1-9]\d*$/.test(result.DeviceID)) throw new Error('登录结果不完整，请重新扫码')
+    scan.userId = /^[1-9]\d*$/.test(result.UID) ? result.UID : ''
+    scan.device = { deviceId: result.DeviceID }
+    scan.nickname = result.Name
+    scan.status = 'success'
+  }).catch(error => {
+    scan.status = 'error'
+    scan.error = formatError(error)
+  }).finally(() => {
+    if (scanSessions.get(token) === scan) closeBot('scan:' + token)
+  })
+  sendJson(res, 200, { ok: true, status: scan.status, message: scan.message })
 }
 
-/** 网页回填二次验证凭据：短信验证码或账号密码 */
 async function handleScanMfa(token, body, res) {
   if (!getSession(token)) return sendJson(res, 404, { ok: false, message: '链接无效或已过期，请重新发送命令。' })
   const scan = scanSessions.get(token)
   if (!scan?.mfa) return sendJson(res, 400, { ok: false, message: '当前无需二次验证，请先获取二维码。' })
   try {
     const value = String(body?.value || '').trim()
-    if (!value) throw new Error('请输入验证码或密码')
+    if (!value) throw new Error('请输入验证码')
     if (scan.mfa.kind === 'sms' && !/^\d{4,8}$/.test(value)) throw new Error('短信验证码应为 4 到 8 位数字')
     const pending = scan.mfa
     scan.mfa = undefined
@@ -419,173 +406,12 @@ async function handleScanStatus(token, res) {
   if (scan.qr) payload.qr = scan.qr
   if (scan.message) payload.message = scan.message
   if (scan.mfa) payload.mfa = { kind: scan.mfa.kind, maskedMobile: scan.mfa.maskedMobile }
-  if (scan.verifyUrl) payload.verifyUrl = scan.verifyUrl
   sendJson(res, 200, payload)
 }
 
-/**
- * 扫码登录：走 douyin.ts 的 login()，各阶段回调交给前端轮询展示。
- *
- * 与旧的浏览器方案不同，这里没有二维码截图与页面轮询——QR 由 login 直接给出
- * base64（或扫码页 URL），滑块等安全验证改为把地址交给用户浏览器打开，
- * 短信/密码二次验证则等前端把输入回传（scan.mfa 上的 Promise）。
- */
-async function startScanSession(token, { force = false } = {}) {
-  const current = scanSessions.get(token)
-  if (!force && current && current.status !== 'error') return { status: current.status, qr: current.qr }
-
-  // 修改账号时沿用已存设备登录：同一设备重复登录不易触发二次验证
-  const device = await storedDevice(token)
-  closeScanSession(token)
-  const scan = {
-    token,
-    status: 'waiting',
-    qr: undefined,
-    cookies: undefined,
-    error: undefined,
-    message: '正在获取二维码...',
-    mfa: undefined,
-    verifyUrl: undefined,
-    cancelled: false,
-  }
-  scanSessions.set(token, scan)
-
-  // login() 是长流程，后台跑；前端靠 /api/scan/status 轮询进度
-  scan.promise = login({
-    log: createSdkLog('扫码'),
-    device,
-    onQr: (qr) => {
-      // douyin.ts 透传的是抖音接口原始 qrcode 字段，通常是裸 base64（无 data: 前缀），
-      // 直接赋给 img.src 会被当成相对路径而破图，这里统一补齐；若渠道下发的是
-      // 完整 data URL 或 http(s) 地址则原样使用。
-      scan.qr = normalizeQrSrc(qr.base64, qr.url)
-      scan.qrUrl = qr.url
-      scan.message = '请使用抖音 App 扫码登录。'
-      notifyQr(scan)
-    },
-    onStatus: (status) => {
-      scan.status = status === 'confirmed' ? 'verifying' : 'waiting'
-      scan.message = statusText(status)
-    },
-    onVerifyUrl: (url) => {
-      // 滑块等本地安全验证：把地址交给用户在浏览器打开，完成后 login 自动继续
-      scan.verifyUrl = url
-      scan.message = '需要完成安全验证，请打开下方链接。'
-    },
-    onMfa: (info) => new Promise((resolve, reject) => {
-      // 等前端把验证码或密码回传；链接过期/取消时 reject，避免 Promise 悬挂
-      scan.mfa = { kind: info?.kind, maskedMobile: info?.maskedMobile, resolve }
-      scan.status = 'mfa'
-      scan.message = info?.kind === 'password'
-        ? '该账号需要密码二次验证，请输入登录密码。'
-        : `抖音要求短信验证，请输入验证码（${info?.maskedMobile || '绑定手机'}）。`
-      scan.mfaReject = reject
-    }),
-  })
-    .then((session) => {
-      if (scan.cancelled) return
-      scan.cookies = toCookieArray(session.cookie)
-      scan.userId = session.userId
-      // 本次登录所用设备；与 Cookie 一同落库，续火时注入免得每次重新注册设备
-      scan.device = normalizeDevice(session.device)
-      scan.nickname = session.userData?.screen_name
-      scan.status = 'success'
-      scan.message = '扫码登录成功，Cookie 已填入下方文本框，请继续提交。'
-    })
-    .catch((error) => {
-      if (scan.cancelled) return
-      scan.status = 'error'
-      scan.error = formatSdkError(error)
-      // 取码阶段就失败时唤醒等待者，避免请求一直挂到超时才报错
-      notifyQr(scan)
-    })
-
-  // login() 取码要打一次抖音接口（实测约 1.4s），onQr 之前 scan.qr 一直是 undefined。
-  // 若此刻直接返回，前端拿到的是「没有 qr」的响应：它只在 data.qr 存在时才启动轮询，
-  // 于是既不显示二维码也不报错——表现就是「按钮点了没反应」。这里短等一下把首图带上。
-  const qr = await waitForQr(scan)
-  return { status: scan.status, qr, message: scan.message }
-}
-
-/** 取该配置会话对应账号已存的设备身份（新增账号或查不到时为空，由 SDK 注册新设备） */
-async function storedDevice(token) {
-  const session = getSession(token)
-  if (!session || session.accountId === undefined) return undefined
-  try {
-    const account = (await listAccounts(session.userId)).find((item) => item.id === session.accountId)
-    return normalizeDevice(account?.douyinDevice)
-  } catch (error) {
-    logger.warn(`[抖音续火] 读取已存设备身份失败：${error?.message || error}`)
-    return undefined
-  }
-}
-
-/** 等首张二维码就绪：取到码、出错或超时都立即返回，不阻塞请求线程 */
-function waitForQr(scan, timeoutMs = 8000) {
-  if (scan.qr || scan.status === 'error') return Promise.resolve(scan.qr)
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      scan.qrWaiters?.delete(settle)
-      resolve(scan.qr)
-    }, timeoutMs)
-    timer.unref?.()
-    const settle = () => {
-      clearTimeout(timer)
-      scan.qrWaiters?.delete(settle)
-      resolve(scan.qr)
-    }
-    scan.qrWaiters ??= new Set()
-    scan.qrWaiters.add(settle)
-  })
-}
-
-/** onQr / 出错时唤醒所有等待首图的请求 */
-function notifyQr(scan) {
-  if (!scan.qrWaiters) return
-  for (const settle of [...scan.qrWaiters]) settle()
-}
-
-/** 把 onQr 给的图源规范成 <img src> 可直接使用的值 */
-function normalizeQrSrc(base64, url) {
-  const raw = (base64 || '').trim()
-  if (raw.startsWith('data:')) return raw
-  if (/^https?:\/\//i.test(raw)) return raw
-  if (raw) return `data:image/png;base64,${raw}`
-  // 没有图片时退回扫码页地址，至少让用户有办法继续
-  return /^https?:\/\//i.test(url || '') ? url : ''
-}
-
-function statusText(status) {
-  const map = {
-    new: '请使用抖音 App 扫码登录。',
-    scanned: '已扫码，请在手机上确认登录。',
-    verifying: '正在验证，请稍候...',
-    verified: '验证通过，正在完成登录...',
-    confirmed: '登录已确认，正在获取 Cookie...',
-    expired: '二维码已过期，请点击“重新获取二维码”。',
-  }
-  return map[status] || String(status || '')
-}
-
-/**
- * 结束扫码会话。login() 没有中断接口，验证与退避会延长轮询，因此这里不能 await
- * 它的 promise——否则请求处理会被挂住。只标记 cancelled 让它后续结果被忽略，
- * 并让等待输入的二次验证 Promise 立刻失败，避免悬挂。
- */
 function closeScanSession(token) {
-  const scan = scanSessions.get(token)
-  if (!scan) return
   scanSessions.delete(token)
-  scan.cancelled = true
-  if (scan.mfaReject) {
-    try {
-      scan.mfaReject(new Error('扫码会话已结束'))
-    } catch {}
-    scan.mfaReject = undefined
-  }
-  scan.promise?.catch(() => {})
-  // 唤醒仍在等首图的请求，否则取消后它要空等到超时才返回
-  notifyQr(scan)
+  closeBot('scan:' + token)
 }
 
 function sendHtml(res, status, body) {
@@ -656,17 +482,12 @@ async function getInitialValues(session) {
   }
 }
 
-/**
- * 取本次提交的 Cookie 对应的设备身份。
- *
- * 设备与扫码会话绑定，故只在提交的 Cookie 与本次扫码所得完全一致时才认；
- * 用户手工改过 Cookie（或直接粘贴）时返回空，交给 SDK 注册新设备。
- * 设备身份不下发给前端，避免在网页侧流转。
- */
-function resolveScanDevice(token, cookies) {
+function resolveCookieIdentity(token, cookies, stored) {
   const scan = scanSessions.get(token)
-  if (scan?.status !== 'success' || !scan.device || !scan.cookies) return undefined
-  return toCookieHeader(cookies) === toCookieHeader(scan.cookies) ? scan.device : undefined
+  const header = toCookieHeader(cookies)
+  if (scan?.status === 'success' && header === toCookieHeader(scan.cookies)) return { douyinUid: scan.userId, douyinDevice: scan.device }
+  if (stored && header === toCookieHeader(stored.cookies)) return { douyinUid: stored.douyinUid, douyinDevice: stored.douyinDevice }
+  return { douyinUid: '', douyinDevice: undefined }
 }
 
 async function saveWebSetup(session, body, token) {
@@ -700,8 +521,7 @@ async function saveWebSetup(session, body, token) {
       cookies: parsed.cookies,
       targetNames,
       messageTemplate,
-      douyinUid: String(body.douyinUid || ''),
-      douyinDevice: resolveScanDevice(token, parsed.cookies),
+      ...resolveCookieIdentity(token, parsed.cookies),
     })
   } else {
     const account = previousAccount
@@ -714,10 +534,7 @@ async function saveWebSetup(session, body, token) {
       cookies: parsed.cookies,
       targetNames,
       messageTemplate,
-      // Cookie 或账号名变化后，旧连接不能继续复用；下次 getBot 会按新 Cookie 重建
-      douyinUid: cookieText ? String(body.douyinUid || '') : undefined,
-      // 未改 Cookie 时 douyinUid 为 undefined，设备也一并沿用原值（updateAccount 不动该列）
-      douyinDevice: cookieText ? resolveScanDevice(token, parsed.cookies) : undefined,
+      ...(cookieText ? resolveCookieIdentity(token, parsed.cookies, account) : {}),
     })
   }
   await setUserEmail(session.userId, email)
@@ -768,12 +585,11 @@ export function renderSetupPage(token, initial, editing, prefix = webState?.pref
       <label>Cookie 文本文件<input id="cookieFile" type="file" accept=".txt,text/plain"><span class="hint">选择后会读取到下方文本框，不会上传文件本身。</span></label>
       <div class="scan">
         <div class="scan-actions">
-          <button id="scanLogin" type="button">扫码获取 Cookie</button>
+          <button id="scanLogin" type="button">JumpByte 扫码登录</button>
           <button id="scanRefresh" type="button" disabled>重新获取二维码</button>
         </div>
         <img id="scanQr" class="qr" alt="抖音登录二维码">
-        <span id="scanStatus" class="hint">也可以直接粘贴 Cookie JSON 或选择 .txt 文件。</span>
-        <a id="verifyLink" class="verify" href="#" target="_blank" rel="noopener noreferrer" style="display:none">打开安全验证页面</a>
+        <span id="scanStatus" class="hint">使用抖音 App 扫码并确认，二维码过期后可重新获取。</span>
         <div id="mfaVerify" class="sms">
           <input id="mfaValue" autocomplete="one-time-code" placeholder="输入短信验证码">
           <button id="mfaSubmit" type="button">提交</button>
@@ -796,7 +612,6 @@ export function renderSetupPage(token, initial, editing, prefix = webState?.pref
     const mfaVerify = document.querySelector('#mfaVerify');
     const mfaValue = document.querySelector('#mfaValue');
     const mfaSubmit = document.querySelector('#mfaSubmit');
-    const verifyLink = document.querySelector('#verifyLink');
     const loadSessions = document.querySelector('#loadSessions');
     const clearTargets = document.querySelector('#clearTargets');
     const pickerStatus = document.querySelector('#pickerStatus');
@@ -829,22 +644,54 @@ export function renderSetupPage(token, initial, editing, prefix = webState?.pref
       mfaShown = key;
       mfaVerify.style.display = 'grid';
       mfaValue.value = '';
-      if (kind === 'password') {
-        mfaValue.type = 'password';
-        mfaValue.inputMode = 'text';
-        mfaValue.placeholder = '输入抖音登录密码';
-      } else {
-        mfaValue.type = 'text';
-        mfaValue.inputMode = 'numeric';
-        mfaValue.placeholder = '输入短信验证码' + (maskedMobile ? '（' + maskedMobile + '）' : '');
-      }
+      mfaValue.type = 'text';
+      mfaValue.inputMode = 'numeric';
+      mfaValue.placeholder = '输入短信验证码';
     }
-    async function requestQr(endpoint, loadingText) {
-      scanLogin.disabled = true;
-      scanRefresh.disabled = true;
+    function loginBusy(busy) {
+      scanLogin.disabled = busy;
+      scanRefresh.disabled = busy;
+    }
+    function displayLoginState(result) {
+      if (result.qr && scanQr.dataset.qr !== result.qr) {
+        scanQr.dataset.qr = result.qr;
+        scanQr.src = result.qr;
+        scanQr.style.display = 'block';
+        scanRefresh.disabled = false;
+      }
+      if (result.message) scanStatus.textContent = result.message;
+      if (result.status === 'success' && result.cookies) {
+        mfaVerify.style.display = 'none';
+        document.querySelector('#cookieText').value = JSON.stringify(result.cookies, null, 2);
+        if (result.douyinUid) scanUid = String(result.douyinUid);
+        scanStatus.textContent = '扫码登录成功，Cookie 已填入下方，请继续保存账号。';
+        loginBusy(false);
+        scanLogin.textContent = '重新扫码';
+        return true;
+      }
+      if (result.status === 'mfa') showMfa(result.mfa && result.mfa.kind, result.mfa && result.mfa.maskedMobile);
+      if (result.status === 'error') throw new Error(result.message || '登录失败');
+      return false;
+    }
+    function pollLogin() {
+      clearInterval(scanTimer);
+      scanTimer = setInterval(async () => {
+        try {
+          const result = await (await fetch('${prefix}/api/scan/status/${token}', { cache: 'no-store' })).json();
+          if (!result.ok) throw new Error(result.message || '读取登录状态失败');
+          if (displayLoginState(result)) clearInterval(scanTimer);
+        } catch (error) {
+          clearInterval(scanTimer);
+          scanStatus.textContent = error.message || '读取登录状态失败';
+          mfaVerify.style.display = 'none';
+          loginBusy(false);
+        }
+      }, 2000);
+    }
+    async function requestLogin(endpoint, loadingText) {
+      loginBusy(true);
       mfaVerify.style.display = 'none';
       mfaShown = '';
-      verifyLink.style.display = 'none';
       scanQr.style.display = 'none';
       scanQr.removeAttribute('src');
       delete scanQr.dataset.qr;
@@ -852,61 +699,19 @@ export function renderSetupPage(token, initial, editing, prefix = webState?.pref
       try {
         const response = await fetch(endpoint, { method: 'POST' });
         const data = await response.json();
-        if (!data.ok) throw new Error(data.message || '启动扫码登录失败');
-        if (data.qr) {
-          scanQr.dataset.qr = data.qr;
-          scanQr.src = data.qr;
-          scanQr.style.display = 'block';
-        }
-        scanStatus.textContent = data.message || '请使用抖音 App 扫码登录。';
-        if (!data.qr) scanStatus.textContent = '正在获取二维码，请稍候…';
-        scanRefresh.disabled = false;
+        if (!data.ok) throw new Error(data.message || '启动登录失败');
         clearInterval(scanTimer);
-        scanTimer = setInterval(async () => {
-          try {
-            const result = await (await fetch('${prefix}/api/scan/status/${token}', { cache: 'no-store' })).json();
-            if (!result.ok) throw new Error(result.message || '读取扫码状态失败');
-            if (result.qr && scanQr.dataset.qr !== result.qr) {
-              scanQr.dataset.qr = result.qr;
-              scanQr.src = result.qr;
-              scanQr.style.display = 'block';
-            }
-            if (result.verifyUrl) { verifyLink.href = result.verifyUrl; verifyLink.style.display = 'inline-block'; }
-            if (result.message) scanStatus.textContent = result.message;
-            if (result.status === 'success') {
-              clearInterval(scanTimer);
-              mfaVerify.style.display = 'none';
-              verifyLink.style.display = 'none';
-              document.querySelector('#cookieText').value = JSON.stringify(result.cookies, null, 2);
-              // login() 返回的 userId 是权威身份，落库后下次续火不必再解析
-              if (result.douyinUid) scanUid = String(result.douyinUid);
-              scanStatus.textContent = result.message || '扫码登录成功，Cookie 已填入下方文本框，请继续提交。';
-              scanLogin.disabled = false;
-              scanRefresh.disabled = false;
-              scanLogin.textContent = '重新扫码';
-            } else if (result.status === 'mfa') {
-              showMfa(result.mfa && result.mfa.kind, result.mfa && result.mfa.maskedMobile);
-            } else if (result.status === 'error') {
-              throw new Error(result.message || '扫码登录失败');
-            }
-          } catch (error) {
-            clearInterval(scanTimer);
-            scanStatus.textContent = error.message || '读取扫码状态失败';
-            scanLogin.disabled = false;
-            scanRefresh.disabled = false;
-          }
-        }, 2000);
+        if (!displayLoginState(data)) pollLogin();
       } catch (error) {
-        scanStatus.textContent = error.message || '启动扫码登录失败';
-        scanLogin.disabled = false;
-        scanRefresh.disabled = false;
+        scanStatus.textContent = error.message || '启动登录失败';
+        loginBusy(false);
       }
     }
-    scanLogin.addEventListener('click', () => requestQr('${prefix}/api/scan/start/${token}', '正在获取登录二维码...'));
-    scanRefresh.addEventListener('click', () => requestQr('${prefix}/api/scan/start/${token}', '正在重新获取二维码...'));
+    scanLogin.addEventListener('click', () => requestLogin('${prefix}/api/scan/start/${token}', '正在获取登录二维码...'));
+    scanRefresh.addEventListener('click', () => requestLogin('${prefix}/api/scan/start/${token}', '正在重新获取二维码...'));
     mfaSubmit.addEventListener('click', async () => {
       const value = mfaValue.value.trim();
-      if (!value) { scanStatus.textContent = '请输入验证码或密码。'; return; }
+      if (!value) { scanStatus.textContent = '请输入验证码。'; return; }
       mfaSubmit.disabled = true;
       try {
         const response = await fetch('${prefix}/api/scan/mfa/${token}', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value }) });
@@ -1007,7 +812,8 @@ export function renderSetupPage(token, initial, editing, prefix = webState?.pref
         const data = await response.json();
         if (!data.ok) throw new Error(data.message || '读取会话列表失败');
         renderPicker(data.items || []);
-        pickerStatus.textContent = '共 ' + (data.items || []).length + ' 个会话，勾选后会自动写入上方「目标会话」。';
+        const groups = data.items.filter(item => item.type === 'group').length;
+        pickerStatus.textContent = (data.warning ? data.warning + '。' : '') + '共 ' + (data.items.length - groups) + ' 位好友、' + groups + ' 个群，勾选后会自动写入上方「目标会话」。';
       } catch (error) {
         pickerStatus.textContent = error.message || '读取会话列表失败';
       } finally {

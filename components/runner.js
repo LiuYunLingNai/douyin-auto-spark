@@ -7,7 +7,7 @@ import utc from 'dayjs/plugin/utc.js'
 import timezone from 'dayjs/plugin/timezone.js'
 import { getConfig, getPluginRoot } from './config.js'
 import { getUserEmails, getUserNotificationSettings, listAccounts, setAccountDevice, setAccountUid } from './database.js'
-import { getBot, buildChatIndex, closeBot, formatSdkError } from './douyin.js'
+import { getBot, buildChatIndex, closeBot, formatError } from './douyin.js'
 import { formatNameList, resolveNameTargets, restoreSplitTargetNames } from './format.js'
 import { parseMessageTemplate, renderMessageParts } from './message-template.js'
 import { sendTemplateMessages } from './template-send.js'
@@ -160,10 +160,8 @@ async function sendSuccessEmails(smtp, successes) {
 }
 
 async function runAccount(account, config, yiyans) {
-  // uid 一旦解析出来就落库，后续续火不必再打一次资料接口
   const bot = await getBot(account, {
     persistUid: (uid) => (account.id === undefined ? Promise.resolve() : setAccountUid(account.id, uid)),
-    // 首次（或旧设备失效）由 SDK 注册的新设备落库，之后每次续火都复用它
     persistDevice: (device) => (account.id === undefined ? Promise.resolve() : setAccountDevice(account.id, device)),
   })
   const { index, ambiguous } = await buildChatIndex(bot)
@@ -322,6 +320,6 @@ async function loadYiyans() {
 
 function pickRandom(values) { return values[Math.floor(Math.random() * values.length)] }
 function toError(error) {
-  const message = formatSdkError(error)
+  const message = formatError(error)
   return error instanceof Error && error.message === message ? error : new Error(message, { cause: error })
 }

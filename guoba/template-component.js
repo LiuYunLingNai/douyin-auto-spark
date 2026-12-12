@@ -31,8 +31,7 @@ export function registerTemplateEditor(vue, componentMap, tools) {
     props: { value: { type: String, default: '' }, disabled: Boolean }, emits: ['change'],
     setup(props, { emit }) {
       const blocks = ref([]), error = ref(''), busy = ref(false), imageUrl = ref(''), preview = ref([])
-      const emojiOpen = ref(false), emojiLoading = ref(false), emojiAccounts = ref([]), emojiAccount = ref(''), emojiSearch = ref(''), emojiPage = ref(null), emojiStatus = ref('请选择账号，读取后点击图片添加小表情')
-      let accountsLoaded = false
+      const emojiOpen = ref(false), emojiSearch = ref(''), emojiStatus = ref('正在读取小表情…')
       const editors = new Map(), imageUrls = new Map(), editorRefs = new Map()
       const emojiCatalog = ref(new Map())
       const emojiInfo = block => emojiCatalog.value.get(block.emoji)
@@ -130,31 +129,7 @@ export function registerTemplateEditor(vue, componentMap, tools) {
         } catch (cause) { error.value = cause.message }
         finally { busy.value = false; event.target.value = '' }
       }
-      async function openEmojis() {
-        emojiOpen.value = !emojiOpen.value
-        if (!emojiOpen.value || accountsLoaded) return
-        try {
-          const data = await action('templateEmojiAccounts', [])
-          if (!alive) return
-          emojiAccounts.value = data.accounts; accountsLoaded = true; emojiAccount.value = data.accounts[0]?.id || ''
-          if (!data.accounts.length) emojiStatus.value = '请先添加一个抖音账号，再读取表情'
-        } catch (cause) { if (alive) emojiStatus.value = cause.message }
-      }
-      function resetEmojis() { emojiPage.value = null; emojiSearch.value = ''; emojiStatus.value = '点击“读取小表情”加载所选账号' }
-      async function loadEmojis() {
-        if (emojiLoading.value) return
-        if (!emojiAccount.value) { emojiStatus.value = '请选择一个抖音账号'; return }
-        emojiLoading.value = true; emojiStatus.value = '正在读取小表情…'
-        try {
-          const data = await action('templateEmojis', [emojiAccount.value, { kind: 'small' }])
-          if (!alive) return
-          emojiPage.value = data
-          for (const item of data.items) emojiCatalog.value.set(item.value, item)
-          refreshPreview()
-          emojiStatus.value = (data.items.length ? `点击图片添加小表情（共 ${data.items.length} 个）` : '没有可用小表情') + (data.skipped ? `；${data.skipped} 个表情缺少图片资源，已跳过` : '')
-        } catch (cause) { if (alive) emojiStatus.value = cause.message }
-        finally { emojiLoading.value = false }
-      }
+      function openEmojis() { emojiOpen.value = !emojiOpen.value }
       function addEmoji(item) { try { tools.emojiTemplate(item); emojiCatalog.value.set(item.value, item); blocks.value.push(makeBlock({ type: 'emoji', emoji: item.value })); update() } catch (cause) { error.value = cause.message } }
       const emojiImage = (url, name, className) => url ? h('img', { class: className, src: url, alt: name, referrerpolicy: 'no-referrer', onError: event => { event.target.replaceWith(document.createTextNode('表情图片不可用，请重新读取')) } }) : h('span', { class: 'st-help' }, '请读取小表情以显示对应图片')
       function move(index, direction) { const [block] = blocks.value.splice(index, 1); blocks.value.splice(index + direction, 0, block); update() }
@@ -162,7 +137,12 @@ export function registerTemplateEditor(vue, componentMap, tools) {
       watch(() => props.value, value => { if (value !== ownValue) { ownValue = value; decode(value) } })
       onMounted(() => {
         decode(props.value)
-        action('templateEmojiCatalog', []).then(data => { if (alive) { for (const item of data.items) if (!emojiCatalog.value.has(item.value)) emojiCatalog.value.set(item.value, item); refreshPreview() } }).catch(() => {})
+        action('templateEmojiCatalog', []).then(data => {
+          if (!alive) return
+          for (const item of data.items) emojiCatalog.value.set(item.value, item)
+          emojiStatus.value = '点击图片添加小表情（共 ' + data.items.length + ' 个）'
+          refreshPreview()
+        }).catch(cause => { if (alive) emojiStatus.value = cause.message })
       })
       onBeforeUnmount(() => { alive = false; for (const promise of imageUrls.values()) promise.then(url => { if (url.startsWith('blob:')) URL.revokeObjectURL(url) }).catch(() => {}); editors.clear() })
       return () => h('div', { class: 'spark-template' }, [
@@ -182,13 +162,9 @@ export function registerTemplateEditor(vue, componentMap, tools) {
         ])),
         button(emojiOpen.value ? '收起表情' : '添加抖音表情', openEmojis),
         ...(emojiOpen.value ? [h('section', { class: 'st-emoji-panel', 'aria-label': '抖音表情选择器' }, [
-          h('div', { class: 'st-tools' }, [
-            h('select', { value: emojiAccount.value, disabled: emojiLoading.value, 'aria-label': '读取表情的账号', onChange: event => { emojiAccount.value = event.target.value; resetEmojis() } }, [h('option', { value: '' }, '请选择账号'), ...emojiAccounts.value.map(account => h('option', { value: account.id }, account.name + '（' + account.id + '）'))]),
-            button('读取小表情', () => loadEmojis(), emojiLoading.value),
-          ]),
           h('input', { class: 'st-url', placeholder: '搜索小表情名称', 'aria-label': '搜索表情', value: emojiSearch.value, onInput: event => emojiSearch.value = event.target.value }),
           h('p', { class: 'st-help', role: 'status' }, emojiStatus.value),
-          h('div', { class: 'st-emoji-grid' }, (emojiPage.value?.items || []).filter(item => item.name.toLowerCase().includes(emojiSearch.value.trim().toLowerCase())).map(item => h('button', { type: 'button', disabled: props.disabled || busy.value, title: item.name, onClick: () => addEmoji(item) }, [h('img', { src: item.url, alt: item.name, loading: 'lazy', referrerpolicy: 'no-referrer', onError: event => { event.target.parentElement.disabled = true; event.target.replaceWith(document.createTextNode('图片不可用')) } }), h('span', item.name)]))),
+          h('div', { class: 'st-emoji-grid' }, [...emojiCatalog.value.values()].filter(item => item.name.toLowerCase().includes(emojiSearch.value.trim().toLowerCase())).map(item => h('button', { type: 'button', disabled: props.disabled || busy.value, title: item.name, onClick: () => addEmoji(item) }, [h('img', { src: item.url, alt: item.name, loading: 'lazy', referrerpolicy: 'no-referrer', onError: event => { event.target.parentElement.disabled = true; event.target.replaceWith(document.createTextNode('图片不可用')) } }), h('span', item.name)]))),
         ])] : []),
         h('div', { class: 'st-tools' }, [h('input', { class: 'st-url', value: imageUrl.value, disabled: props.disabled || busy.value, placeholder: '图片链接 https://…', 'aria-label': '添加图片链接', onInput: event => imageUrl.value = event.target.value }), button('添加图链', () => { try { addImage(imageUrl.value.trim()) } catch (cause) { error.value = cause.message } }), h('label', [h('span', '上传本地图片 '), h('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp', disabled: props.disabled || busy.value, onChange: upload })])]),
         h('p', { class: 'st-help' }, busy.value ? '正在上传图片，请完成后再保存。' : '小表情与前后文字合为一条消息，换行保持原样；图片单独发送。图片最多 10 张，每张最多 5 MB；表情最多 20 个。'),

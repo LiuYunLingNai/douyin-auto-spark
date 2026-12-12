@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
 import { TEMPLATE_FIELDS, parseMessageTemplate, validateImageSource, validateEmojiValue, emojiTemplate, groupMessageParts } from '../components/message-template.js'
-import { readAccountTemplateEmojis, templateEmojiAccounts, getTemplateEmojiCatalog } from '../components/template-emojis.js'
+import { getTemplateEmojiCatalog } from '../components/template-emojis.js'
 import { MAX_TEMPLATE_IMAGE_BYTES, readTemplateImage, saveTemplateImage } from '../components/template-images.js'
 
 const capabilities = new Map()
@@ -19,12 +19,7 @@ function capability(action, source) {
 
 /** 由原版锅巴已鉴权的 action 调用，上传与预览只签发短期单用途凭据。 */
 export const templateActions = {
-  async templateEmojiCatalog(_args, { Result }) { return Result.ok({ items: await getTemplateEmojiCatalog() }) },
-  async templateEmojiAccounts(_args, { Result }) { return Result.ok({ accounts: await templateEmojiAccounts() }) },
-  async templateEmojis(args, { Result }) {
-    try { return Result.ok(await readAccountTemplateEmojis(args?.[0], args?.[1] || {})) }
-    catch (error) { return Result.error(error.message || '表情读取失败') }
-  },
+  async templateEmojiCatalog(_args, { Result }) { return Result.ok({ items: getTemplateEmojiCatalog() }) },
   templateUpload(_args, { Result }) { return Result.ok({ upload: capability('upload') }) },
   templateImage(args, { Result }) {
     const source = validateImageSource(String(args?.[0] || ''))

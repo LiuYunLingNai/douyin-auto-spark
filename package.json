@@ -3,10 +3,14 @@
   "version": "1.0.0",
   "type": "module",
   "license": "GPL-3.0-only",
+  "scripts": {
+    "install:jumpbyte": "node bridge/install.mjs",
+    "build:jumpbyte": "node bridge/build.mjs",
+    "release:jumpbyte": "node bridge/build.mjs --release"
+  },
   "dependencies": {
     "chalk": "^5.6.2",
     "dayjs": "1.11.21",
-    "douyin.ts": "0.6.10",
     "node-schedule": "^2.1.1",
     "nodemailer": "^7.0.6",
     "sql.js": "^1.13.0",

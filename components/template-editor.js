@@ -31,10 +31,8 @@ export function templateEditorHtml() {
       <span class="hint">支持 PNG、JPEG、GIF、WebP，每张最多 5 MB。图片会上传到机器人并保存，续火时作为图片发送。</span>
     </details>
     <details id="templateEmojiPanel"><summary>添加抖音表情</summary>
-      <label id="templateEmojiAccountLabel" hidden>读取表情的账号<select id="templateEmojiAccount"><option value="">请选择账号</option></select></label>
-      <div class="template-tools"><button type="button" id="templateLoadEmojis">读取小表情</button></div>
       <label>搜索小表情<input id="templateEmojiSearch" type="search" placeholder="按名称搜索"></label>
-      <span class="hint" id="templateEmojiStatus" role="status">读取后点击图片添加小表情。</span>
+      <span class="hint" id="templateEmojiStatus" role="status">正在读取小表情…</span>
       <div id="templateEmojiList" class="template-emoji-grid"></div>
     </details>
     <span class="hint">小表情与前后文字合为一条消息，换行保持原样；图片单独发送。也兼容原有的 \\n 写法。</span>
@@ -118,12 +116,10 @@ export function templateEditorScript(token, prefix, defaultTemplate = '', defaul
       finally { uploading = false; fileInput.disabled = false; fileInput.value = ''; }
     };
     const emojiStatus = document.getElementById('templateEmojiStatus'), emojiList = document.getElementById('templateEmojiList');
-    const emojiAccount = document.getElementById('templateEmojiAccount');
-    const emojiSearch = document.getElementById('templateEmojiSearch'), emojiLoad = document.getElementById('templateLoadEmojis');
-    let emojiPage, emojiLoading = false, accountLoaded = false;
+    const emojiSearch = document.getElementById('templateEmojiSearch');
     function drawEmojis() {
       emojiList.replaceChildren(); const search = emojiSearch.value.trim().toLowerCase();
-      for (const item of emojiPage?.items || []) {
+      for (const item of emojiCatalog.values()) {
         if (search && !item.name.toLowerCase().includes(search)) continue;
         const button = document.createElement('button'); button.type = 'button'; button.title = item.name;
         const img = document.createElement('img'); img.src = item.url; img.alt = item.name; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
@@ -132,36 +128,18 @@ export function templateEditorScript(token, prefix, defaultTemplate = '', defaul
         button.onclick = () => { try { insert(emojiTemplate(item)); } catch (error) { notice.textContent = error.message; } }; emojiList.append(button);
       }
     }
-    async function loadEmojis() {
-      if (emojiLoading) return; emojiLoading = true; emojiLoad.disabled = true; emojiAccount.disabled = true; drawEmojis(); emojiStatus.textContent = '正在读取小表情…';
-      try {
-        const body = { kind: 'small', accountId: emojiAccount.value, name: document.getElementById('name')?.value, cookies: document.getElementById('cookieText')?.value || '' };
-        const response = await fetch(boot.prefix + '/api/template/emojis/' + boot.token, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
-        const data = await response.json(); if (!response.ok || !data.ok) throw new Error(data.message || '表情读取失败');
-        for (const item of data.items) emojiCatalog.set(item.value, item);
-        emojiPage = data;
-        emojiStatus.textContent = (data.items.length ? '点击图片插入小表情（共 ' + data.items.length + ' 个）' : '没有可用小表情') + (data.skipped ? '；' + data.skipped + ' 个表情缺少图片资源，已跳过' : '');
-      } catch (error) { emojiStatus.textContent = error.message; }
-      finally { emojiLoading = false; emojiLoad.disabled = false; emojiAccount.disabled = false; drawEmojis(); refresh(); }
-    }
-    document.getElementById('templateEmojiPanel').addEventListener('toggle', async event => {
-      if (!boot.defaultEditor || !event.target.open || accountLoaded) return;
-      accountLoaded = true; document.getElementById('templateEmojiAccountLabel').hidden = false;
-      try { const data = await (await fetch(boot.prefix + '/api/template/accounts/' + boot.token)).json(); if (!data.ok) throw new Error(data.message);
-        for (const account of data.accounts) { const option = document.createElement('option'); option.value = account.id; option.textContent = account.name + '（' + account.id + '）'; emojiAccount.append(option); }
-        if (data.accounts.length) emojiAccount.value = data.accounts[0].id; else emojiStatus.textContent = '请先添加一个抖音账号，再读取表情';
-      } catch (error) { accountLoaded = false; emojiStatus.textContent = error.message; }
-    });
-    emojiLoad.onclick = () => loadEmojis();
     emojiSearch.oninput = drawEmojis;
-    emojiAccount.onchange = () => { emojiPage = undefined; emojiSearch.value = ''; drawEmojis(); emojiStatus.textContent = '点击“读取小表情”加载所选账号'; };
     input.addEventListener('input', refresh); document.getElementById('name')?.addEventListener('input', refresh);
     window.addEventListener('pagehide', () => { for (const url of localPreviews.values()) URL.revokeObjectURL(url); });
     input.form.addEventListener('submit', event => { if (uploading) { event.preventDefault(); event.stopImmediatePropagation(); notice.textContent = '请等待图片上传完成再保存'; } }, true);
     refresh();
     fetch(boot.prefix + '/api/template/emoji-catalog/' + boot.token).then(response => response.json()).then(data => {
-      if (data.ok) { for (const item of data.items) if (!emojiCatalog.has(item.value)) emojiCatalog.set(item.value, item); refresh(); }
-    }).catch(() => {});
+      if (!data.ok) throw new Error(data.message);
+      for (const item of data.items) emojiCatalog.set(item.value, item);
+      emojiStatus.textContent = '点击图片插入小表情（共 ' + emojiCatalog.size + ' 个）';
+      drawEmojis();
+      refresh();
+    }).catch(error => { emojiStatus.textContent = error.message; });
   })();`
 }
 
