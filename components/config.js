@@ -12,6 +12,7 @@ let changeTimer
 let cachedConfig
 
 const defaults = {
+  download: { githubMode: 'direct', githubMirror: '' },
   schedule: { enabled: true, cron: '0 10 0 * * *' },
   message: {
     includeSource: true,

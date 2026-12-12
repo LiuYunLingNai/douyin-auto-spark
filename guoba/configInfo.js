@@ -5,6 +5,27 @@ import { assertTemplateImages } from '../components/template-images.js'
 import { templateActions } from './template-extension.js'
 
 const schemas = [
+  { component: 'Divider', label: '依赖安装' },
+  {
+    field: 'download.githubMode',
+    label: 'GitHub 下载方式',
+    component: 'Select',
+    defaultValue: 'direct',
+    componentProps: {
+      options: [
+        { label: '直连 GitHub', value: 'direct' },
+        { label: 'GitHub 镜像', value: 'mirror' },
+      ],
+    },
+    bottomHelpMessage: '保存后由主人发送 #抖音安装依赖，仅下载当前平台的预编译文件。命令行安装也使用此配置。',
+  },
+  {
+    field: 'download.githubMirror',
+    label: 'GitHub 镜像地址',
+    component: 'Input',
+    bottomHelpMessage: '使用镜像时填写完整 HTTP/HTTPS 前缀。下载地址按“镜像前缀/https://github.com/…”拼接，下载后仍校验 SHA-256。直连时忽略此项。',
+    componentProps: { placeholder: 'https://你的镜像地址' },
+  },
   {
     field: 'render.enabled',
     label: '图片卡片输出',

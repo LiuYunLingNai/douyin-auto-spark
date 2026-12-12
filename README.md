@@ -34,7 +34,17 @@ pnpm install
 node plugins/douyin-auto-spark/bridge/install.mjs
 ```
 
-更新插件后，再执行一次最后一条命令。已安装文件与 `bridge/release.json` 匹配时会跳过下载。离线安装可从清单中 `tag` 对应的 Release 下载单独的 `jumpbyte-系统-架构` 文件（Windows 带 `.exe`），在插件目录运行 `node bridge/install.mjs 文件路径`。
+也可以启动云崽后，由机器人主人发送 `#抖音安装依赖`。该命令安装或更新当前平台的预编译文件，已安装且校验一致时跳过下载。安装期间请等待完成后再扫码或续火。
+
+锅巴新增“依赖安装”配置，可选择 GitHub 直连或镜像。默认直连，镜像模式会将地址拼为 `镜像前缀/https://github.com/…`。命令行安装和聊天命令共用这份设置，保存后下一次安装生效。此设置用于预编译文件下载。
+
+```yaml
+download:
+  githubMode: direct  # direct 或 mirror
+  githubMirror: ""    # mirror 模式填写完整 HTTP/HTTPS 前缀
+```
+
+更新插件后，再执行一次安装命令。已安装文件与 `bridge/release.json` 匹配时会跳过下载。离线安装可从清单中 `tag` 对应的 Release 下载单独的 `jumpbyte-系统-架构` 文件（Windows 带 `.exe`），在插件目录运行 `node bridge/install.mjs 文件路径`。
 
 ### 从源码构建
 
@@ -88,6 +98,7 @@ node plugins/douyin-auto-spark/bridge/install.mjs
 | --- | --- | --- | --- |
 | `#抖音管理账号` | 仅主人 | 仅私聊 | 打开管理网页，支持搜索、分页查看、编辑与删除全部账号 |
 | `#抖音默认模板` | 仅主人 | 仅私聊 | 打开可视化编辑器修改全局默认消息模板 |
+| `#抖音安装依赖` | 仅主人 | 群聊 / 私聊 | 安装或更新当前平台的 JumpByte 预编译文件 |
 | `#抖音插件更新` | 仅主人 | 群聊 / 私聊 | 更新本插件 |
 | `#抖音插件强制更新` | 仅主人 | 群聊 / 私聊 | 丢弃本地改动后强制更新 |
 | `#抖音插件更新日志` | 全部 | 群聊 / 私聊 | 查看插件提交日志 |
@@ -194,6 +205,8 @@ message:
 
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
+| `download.githubMode` | `direct` | 预编译文件下载方式，可选 `direct` 或 `mirror` |
+| `download.githubMirror` | `""` | GitHub 镜像前缀，直连时忽略 |
 | `schedule.enabled` | `true` | 是否启用定时续火 |
 | `schedule.cron` | `0 10 0 * * *` | 6 段 Cron（秒 分 时 日 月 周），按东八区（`Asia/Shanghai`）执行 |
 | `message.includeSource` | `true` | 模板留空回落随机一言时，是否附带出处 |

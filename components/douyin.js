@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
+import { isInstallingJumpbyte } from '../bridge/installer.mjs'
 
 const executable = fileURLToPath(new URL('../artifacts/' + (process.platform === 'win32' ? 'jumpbyte.exe' : 'jumpbyte'), import.meta.url))
 const workers = new Map()
@@ -55,6 +56,7 @@ export function formatError(error) {
 }
 
 function startWorker(key) {
+  if (isInstallingJumpbyte()) throw new Error('JumpByte 正在安装，请完成后再试')
   closeBot(key)
   const child = spawn(executable, [], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] })
   let pending
@@ -70,7 +72,7 @@ function startWorker(key) {
   }
   workers.set(key, close)
   child.on('error', error => close(new Error(error.code === 'ENOENT'
-    ? '缺少 JumpByte，请在插件目录执行 pnpm run install:jumpbyte 安装预编译版'
+    ? '缺少 JumpByte，请主人发送 #抖音安装依赖 安装预编译版'
     : '启动 JumpByte 失败，' + error.message)))
   child.stdin.on('error', () => close())
   child.on('close', () => close())
@@ -110,6 +112,10 @@ export function closeBot(key) {
 
 export function closeAllBots() {
   for (const close of workers.values()) close()
+}
+
+export function hasActiveBots() {
+  return workers.size > 0
 }
 
 export async function getBot(account, { persistUid, persistDevice } = {}) {

@@ -76,6 +76,7 @@ const DEFAULT_HELP = {
       group: '管理维护', icon: 'shield', auth: 'master',
       list: [
         { icon: 'shield', title: '#抖音管理账号', desc: '打开管理网页，查看与管理全部账号' },
+        { icon: 'update', title: '#抖音安装依赖', desc: '安装当前平台的预编译依赖，支持直连或镜像' },
         { icon: 'update', title: '#抖音插件更新', desc: '更新抖音续火插件' },
         { icon: 'update', title: '#抖音插件强制更新', desc: '丢弃本地改动后强制更新' },
         { icon: 'list', title: '#抖音插件更新日志', desc: '查看插件更新日志' },
