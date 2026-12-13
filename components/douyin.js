@@ -94,7 +94,7 @@ function startWorker(key) {
     return new Promise((resolve, reject) => {
       if (stopped) return reject(new Error('JumpByte 连接已关闭'))
       if (pending) return reject(new Error('JumpByte 正在处理上一条请求'))
-      const timeout = action === 'login' ? 240000 : action === 'list' ? 180000 : 60000
+      const timeout = action === 'login' ? 240000 : action === 'list' || action === 'upload' ? 180000 : 60000
       const timer = setTimeout(() => close(new Error('JumpByte 请求超时，' + action)), timeout)
       pending = { resolve, reject, timer, onEvent }
       write({ action, ...params })

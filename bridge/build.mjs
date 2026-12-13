@@ -59,6 +59,16 @@ try {
   adapt('engine/httpsend.go', [
     ['if smid, ok := searchPath', 'status, _ := searchPath(top, []int{6,100,3})\n res.Status = int32(status)\n res.CheckCode, _ = searchPath(top, []int{6,100,5})\n res.CheckMessage = firstStr(firstMsg(firstMsg(top, 6), 100), 6)\n if smid, ok := searchPath'],
   ])
+  adapt('engine/upload.go', [
+    ['c.commitUpload(creds, sessionKey)', 'c.commitUpload(creds, sessionKey, imageBytes)'],
+    ['commitUpload(cr stsCreds, sessionKey string)', 'commitUpload(cr stsCreds, sessionKey string, images ...[]byte)'],
+    ['json.Marshal(map[string]string{"SessionKey": sessionKey})', 'commitBody(sessionKey, images)'],
+    ['if json.Unmarshal(rb, &j) != nil || len(j.Result.Results) == 0 {', 'if err := checkCommit(resp.StatusCode, rb); err != nil { return "", "", "", err }\n if json.Unmarshal(rb, &j) != nil || len(j.Result.Results) == 0 {'],
+    ['return "", "", "", fmt.Errorf("响应异常: %s", snippet(rb))', 'return "", "", "", fmt.Errorf("未返回上传结果")'],
+    ['fmt.Errorf("无加密信息: %s", snippet(rb))', 'fmt.Errorf("未返回完整的图片加密信息")'],
+    ['fmt.Errorf("CommitUpload 失败: %w", err)', 'fmt.Errorf("CommitUpload 失败（%w）", err)'],
+  ])
+  copyFileSync(join(root, 'bridge', 'commit.go'), join(cwd, 'internal', 'engine', 'spark_commit.go'))
   copyFileSync(join(root, 'bridge', 'friends.go'), join(cwd, 'internal', 'webapi', 'friends.go'))
   copyFileSync(join(root, 'bridge', 'main.go'), join(cwd, 'spark.go'))
   mkdirSync(join(root, 'artifacts'), { recursive: true })

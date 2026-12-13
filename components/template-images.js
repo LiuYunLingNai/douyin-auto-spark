@@ -14,6 +14,22 @@ function imageExtension(bytes) {
   throw new Error('仅支持 PNG、JPEG、GIF、WebP 图片')
 }
 
+export function webpSize(bytes) {
+  if (imageExtension(bytes) !== 'webp') return
+  const type = bytes.toString('ascii', 12, 16)
+  if (type === 'VP8X' && bytes.length >= 30) {
+    return [bytes.readUIntLE(24, 3) + 1, bytes.readUIntLE(27, 3) + 1]
+  }
+  if (type === 'VP8L' && bytes.length >= 25 && bytes[20] === 0x2f) {
+    const bits = bytes.readUInt32LE(21)
+    return [(bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1]
+  }
+  if (type === 'VP8 ' && bytes.length >= 30 && bytes.readUIntBE(23, 3) === 0x9d012a) {
+    return [bytes.readUInt16LE(26) & 0x3fff, bytes.readUInt16LE(28) & 0x3fff]
+  }
+  throw new Error('无法识别 WebP 图片尺寸，请检查文件或改用 PNG、JPEG')
+}
+
 export function templateImagePath(id) {
   if (!/^[a-f0-9]{64}\.(png|jpg|gif|webp)$/.test(id)) throw new Error('图片引用无效')
   return path.join(imageRoot, id)
