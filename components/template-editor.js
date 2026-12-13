@@ -2,19 +2,22 @@ import { TEMPLATE_FIELDS, parseMessageTemplate, validateImageSource, validateEmo
 import { SETUP_CSS, heroHtml } from './web-theme.js'
 
 export const TEMPLATE_EDITOR_CSS = `
-.template-editor{border-block:1px solid var(--rule-soft);padding-block:var(--sp-4);margin-block:var(--sp-4)}
+.template-editor>label{margin-bottom:14px}
 .template-tools{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-block:var(--sp-2)}
 .template-tools button{padding:var(--sp-2) var(--sp-3)}
-.template-preview{padding:var(--sp-4);background:var(--paper-2);margin-top:var(--sp-4);overflow-wrap:anywhere}
-.template-preview p{white-space:pre-wrap;max-width:35em;margin-block:var(--sp-2)}
-.template-preview img{display:block;max-width:100%;max-height:240px;object-fit:contain;margin-block:var(--sp-2)}
+.template-preview{padding:16px;background:var(--bg);border-radius:14px;margin-top:16px;overflow-wrap:anywhere;display:grid;gap:12px}
+.template-preview p{white-space:pre-wrap;max-width:90%;justify-self:end;border-radius:14px 14px 3px 14px;background:#193757;color:white;padding:11px 15px}
+.template-preview>img{display:block;max-width:90%;max-height:240px;object-fit:contain;border-radius:12px;justify-self:end}
+#templateEditorStatus:not(:empty){display:block;margin-top:10px;color:var(--err)}
+.template-tools button{font-weight:500;background:#f3f6fc;border-color:#e2e8f0;color:#254468}
+.template-editor details{border-bottom:1px solid var(--line);padding-bottom:8px}
 .template-preview .hint{display:block}.template-editor details{margin-block:var(--sp-3)}
 .template-editor summary{cursor:pointer;font-weight:600}.template-editor label{display:block;margin-top:var(--sp-2);padding-left:0}
-.template-editor input[type=url]{display:block;width:100%;font:inherit;font-size:16px;background:var(--paper);color:var(--ink);border:1px solid var(--ink);border-radius:0;padding:var(--sp-3);min-height:46px}
+.template-editor input[type=url],.template-editor input[type=search]{margin-top:6px}
 .template-editor input[type=file]{display:block;max-width:100%;margin-top:var(--sp-2)}
-.template-emoji-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:var(--sp-2);max-height:360px;overflow:auto;margin-block:var(--sp-3)}
+.template-emoji-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(75px,1fr));gap:var(--sp-2);max-height:360px;overflow:auto;margin-block:var(--sp-3)}
 .template-emoji-grid button{min-width:0;padding:var(--sp-2);font-size:13px;overflow-wrap:anywhere}
-.template-emoji-grid img{display:block;width:64px;height:64px;object-fit:contain;margin:0 auto var(--sp-2)}
+.template-emoji-grid img{display:block;width:48px;height:48px;object-fit:contain;margin:0 auto var(--sp-2)}
 .template-editor select{max-width:100%;font:inherit;padding:var(--sp-2)}
 .template-preview p img.template-inline-emoji{display:inline-block;width:1.5em;height:1.5em;max-height:none;object-fit:contain;vertical-align:middle;margin:0}
 `
@@ -64,12 +67,13 @@ export function templateEditorScript(token, prefix, defaultTemplate = '', defaul
     function refresh() {
       preview.replaceChildren();
       const caption = document.createElement('span'); caption.className = 'hint';
-      caption.textContent = input.value.trim() ? '发送预览 · 示例名称和一言' : '留空：使用默认模板；默认也为空时发送随机一言';
+      caption.textContent = input.value.trim() ? '发送预览 · 使用示例数据' : boot.defaultTemplate ? '发送预览 · 沿用默认模板' : '发送预览 · 随机一言';
       preview.append(caption);
       try {
         const now = new Date();
         const values = { account: document.getElementById('name')?.value || '我的账号', friend: '好友小明', yiyan: '愿你今天也有好心情。', from: '示例一言', date: now.toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' }), time: now.toLocaleTimeString('zh-CN', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit' }), weekday: now.toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai', weekday: 'long' }) };
         const parts = groupMessageParts(parseMessageTemplate(input.value.trim() || boot.defaultTemplate || '{{yiyan}}'));
+        caption.textContent += ' · ' + parts.length + ' 条消息';
         for (const part of parts) {
           if (part.type === 'image') {
             const img = document.createElement('img'); img.src = imageUrl(part.source); img.alt = '模板图片'; img.referrerPolicy = 'no-referrer';
@@ -147,7 +151,7 @@ export function renderDefaultTemplatePage(token, prefix, template) {
   const initial = JSON.stringify(template).replace(/</g, '\\u003c')
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>默认消息模板</title><style>${SETUP_CSS}${TEMPLATE_EDITOR_CSS}</style></head><body><main>
     ${heroHtml({ title: '默认消息模板', subTitle: 'Template Editor', badge: '仅主人可编辑' })}
-    <form id="template-form">${templateEditorHtml()}<p class="hint">保存后，未设置账号专属模板的账号会使用这份内容。</p><p id="status" role="status"></p><button type="submit">保存默认模板</button></form>
+    <form id="template-form">${templateEditorHtml()}<p class="hint">保存后，未设置账号专属模板的账号会使用这份内容。</p><div class="save"><p id="status" role="status"></p><button type="submit">保存默认模板</button></div></form>
     </main><script>document.getElementById('messageTemplate').value = ${initial};${templateEditorScript(token, prefix, '', true)}
     document.getElementById('template-form').addEventListener('submit', async event => {
       event.preventDefault(); const form = event.target, button = form.querySelector('button[type=submit]'), status = document.getElementById('status'); button.disabled = true;

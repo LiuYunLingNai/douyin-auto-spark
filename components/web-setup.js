@@ -563,41 +563,53 @@ export function renderSetupPage(token, initial, editing, prefix = webState?.pref
   <main>
     ${heroHtml({ title, subTitle: editing ? 'Edit Account' : 'Add Account', badge: editing ? '修改已有账号' : '一次性配置页' })}
     <form id="setup-form">
-      <label>账号名称<input id="name" maxlength="40" required></label>
-      <label>目标会话<textarea id="targetNames" required placeholder="每行一个会话名称，也可粘贴 JSON 数组"></textarea></label>
-      <span class="hint">每行一个会话名；名字中的逗号、顿号会完整保留。也可通过下方列表勾选。</span>
-      <div class="picker">
-        <div class="scan-actions">
-          <button id="loadSessions" type="button">从抖音读取好友/群列表</button>
-          <button id="clearTargets" type="button" disabled>清空已选</button>
-        </div>
-        <span id="pickerStatus" class="hint">先填好 Cookie（扫码或粘贴）再点此按钮，可直接勾选要续火的会话，无需手打昵称。</span>
-        <div id="pickerList" class="picker-list"></div>
-        <div class="scan-actions" id="pickerPages" hidden>
-          <button id="pickerPrev" type="button">上一页</button>
-          <span id="pickerPageInfo" class="hint"></span>
-          <button id="pickerNext" type="button">下一页</button>
-        </div>
-      </div>
-      ${templateEditorHtml()}
-      <label>失败通知邮箱<input id="email" type="email" placeholder="留空则不发送失败邮件"></label>
-      <label class="check"><input id="successEmailEnabled" type="checkbox">续火成功时发送邮件通知</label>
-      <label>Cookie 文本文件<input id="cookieFile" type="file" accept=".txt,text/plain"><span class="hint">选择后会读取到下方文本框，不会上传文件本身。</span></label>
+      <section class="panel">
+      <h2>账号与登录</h2>
+      <label>账号别名<input id="name" maxlength="40" required placeholder="例如：日常号"></label>
       <div class="scan">
         <div class="scan-actions">
           <button id="scanLogin" type="button">JumpByte 扫码登录</button>
           <button id="scanRefresh" type="button" disabled>重新获取二维码</button>
         </div>
         <img id="scanQr" class="qr" alt="抖音登录二维码">
-        <span id="scanStatus" class="hint">使用抖音 App 扫码并确认，二维码过期后可重新获取。</span>
+        <span id="scanStatus" class="hint" role="status">${editing ? '默认沿用已保存的登录信息。需要更新时再扫码。' : '用抖音 App 扫码并确认，然后读取好友和群聊。'}</span>
         <div id="mfaVerify" class="sms">
           <input id="mfaValue" autocomplete="one-time-code" placeholder="输入短信验证码">
           <button id="mfaSubmit" type="button">提交</button>
         </div>
       </div>
-      <label>Cookie JSON<textarea id="cookieText" class="cookie" ${editing ? '' : 'required'} placeholder="${editing ? '留空则保留当前 Cookie；需要更新时粘贴或选择 .txt 文件。' : '粘贴 Cookie-Editor 导出的 JSON 数组，或先选择 .txt 文件。'}"></textarea></label>
-      <p id="status"></p>
+      <details class="manual"><summary>手动导入 Cookie</summary>
+        <label>从文本文件读取<input id="cookieFile" type="file" accept=".txt,text/plain"></label>
+        <label>Cookie JSON<textarea id="cookieText" class="cookie" placeholder="${editing ? '留空保留原值' : '粘贴 Cookie-Editor 导出的 JSON 数组'}"></textarea></label>
+      </details>
+      </section>
+      <section class="panel picker">
+        <h2>目标会话 <span id="selectedCount" aria-live="polite"></span></h2>
+        <div class="scan-actions">
+          <button id="loadSessions" type="button">读取好友和群聊</button>
+          <button id="clearTargets" type="button" disabled>清空已选</button>
+        </div>
+        <span id="pickerStatus" class="hint" role="status">勾选会话或在下方输入名称。</span>
+        <input id="pickerSearch" type="search" placeholder="搜索备注、昵称或群名" aria-label="搜索会话" hidden>
+        <div id="pickerList" class="picker-list"></div>
+        <div class="scan-actions" id="pickerPages" hidden>
+          <button id="pickerPrev" type="button">上一页</button>
+          <span id="pickerPageInfo" class="hint"></span>
+          <button id="pickerNext" type="button">下一页</button>
+        </div>
+        <label>已选会话<textarea id="targetNames" rows="3" required placeholder="每行一个完整名称，或粘贴 JSON 数组"></textarea>
+        <span class="hint">名字中的逗号、顿号会完整保留。</span></label>
+      </section>
+      ${templateEditorHtml()}
+      <section class="panel">
+        <h2>邮件通知</h2>
+        <label>收件邮箱<input id="email" type="email" placeholder="留空则不接收邮件"></label>
+        <label class="check"><input id="successEmailEnabled" type="checkbox">续火成功时也发送邮件</label>
+        <span class="hint">填写后默认接收失败通知。你名下的所有账号共用此邮箱。</span>
+      </section>
+      <div class="save"><p id="status" role="status"></p>
       <button id="submit" type="submit">${editing ? '保存修改' : '添加账号'}</button>
+      </div>
     </form>
   </main>
   <script>
@@ -664,7 +676,8 @@ export function renderSetupPage(token, initial, editing, prefix = webState?.pref
         mfaVerify.style.display = 'none';
         document.querySelector('#cookieText').value = JSON.stringify(result.cookies, null, 2);
         if (result.douyinUid) scanUid = String(result.douyinUid);
-        scanStatus.textContent = '扫码登录成功，Cookie 已填入下方，请继续保存账号。';
+        scanQr.style.display = 'none';
+        scanStatus.textContent = '扫码登录成功，可以读取好友和群聊了。';
         loginBusy(false);
         scanLogin.textContent = '重新扫码';
         return true;
@@ -737,8 +750,16 @@ export function renderSetupPage(token, initial, editing, prefix = webState?.pref
     function writeTargets(list) {
       const names = [...new Set(list)];
       targetNames.value = JSON.stringify(names, null, 2);
-      clearTargets.disabled = currentTargets().length === 0;
+      updateCount();
     }
+    const pickerSearch = document.querySelector('#pickerSearch');
+    function updateCount() {
+      const count = currentTargets().length;
+      clearTargets.disabled = count === 0;
+      document.querySelector('#selectedCount').textContent = '已选 ' + count;
+    }
+    updateCount();
+    let allItems = [];
     let pickerItems = [];
     let pickerPage = 0;
     const pickerPageSize = 20;
@@ -747,6 +768,8 @@ export function renderSetupPage(token, initial, editing, prefix = webState?.pref
     const pickerNext = document.querySelector('#pickerNext');
     const pickerPageInfo = document.querySelector('#pickerPageInfo');
     function renderPickerPage() {
+      updateCount();
+      pickerList.scrollTop = 0;
       const pageCount = Math.ceil(pickerItems.length / pickerPageSize);
       pickerPages.hidden = pageCount <= 1;
       pickerPrev.disabled = pickerPage === 0;
@@ -757,7 +780,8 @@ export function renderSetupPage(token, initial, editing, prefix = webState?.pref
       if (!items.length) {
         const empty = document.createElement('span');
         empty.className = 'picker-empty';
-        empty.textContent = '没有读到可选会话，请检查登录状态后重试。';
+        if (!allItems.length) return;
+        empty.textContent = '没有匹配的会话，请换个关键词。';
         pickerList.appendChild(empty);
         return;
       }
@@ -777,7 +801,7 @@ export function renderSetupPage(token, initial, editing, prefix = webState?.pref
         tag.className = 'tag' + (item.type === 'group' ? ' group' : '') + (item.hasHistory ? '' : ' nohist');
         tag.textContent = item.type === 'group' ? '群' : (item.hasHistory ? '好友' : '好友·无记录');
         const text = document.createElement('span');
-        text.textContent = item.name;
+        text.textContent = item.nickname && item.nickname !== item.name ? item.name + '（' + item.nickname + '）' : item.name;
         row.append(box, tag, text);
         pickerList.appendChild(row);
       }
@@ -785,10 +809,19 @@ export function renderSetupPage(token, initial, editing, prefix = webState?.pref
     }
 
     function renderPicker(items) {
-      pickerItems = items;
+      allItems = items;
+      pickerSearch.hidden = items.length === 0;
+      pickerSearch.value = '';
+      filterPicker();
+    }
+    function filterPicker() {
+      const query = pickerSearch.value.trim().toLowerCase();
+      pickerItems = allItems.filter(item => [item.name, item.nickname].some(name => name?.toLowerCase().includes(query)));
       pickerPage = 0;
       renderPickerPage();
     }
+    pickerSearch.addEventListener('input', filterPicker);
+    pickerSearch.addEventListener('keydown', event => { if (event.key === 'Enter') event.preventDefault(); });
     pickerPrev.addEventListener('click', () => {
       if (pickerPage > 0) { pickerPage -= 1; renderPickerPage(); }
     });
@@ -813,7 +846,7 @@ export function renderSetupPage(token, initial, editing, prefix = webState?.pref
         if (!data.ok) throw new Error(data.message || '读取会话列表失败');
         renderPicker(data.items || []);
         const groups = data.items.filter(item => item.type === 'group').length;
-        pickerStatus.textContent = (data.warning ? data.warning + '。' : '') + '共 ' + (data.items.length - groups) + ' 位好友、' + groups + ' 个群，勾选后会自动写入上方「目标会话」。';
+        pickerStatus.textContent = (data.warning ? data.warning + '。' : '') + '共 ' + (data.items.length - groups) + ' 位好友、' + groups + ' 个群。';
       } catch (error) {
         pickerStatus.textContent = error.message || '读取会话列表失败';
       } finally {
@@ -828,6 +861,11 @@ export function renderSetupPage(token, initial, editing, prefix = webState?.pref
 
     form.addEventListener('submit', async event => {
       event.preventDefault();
+      if (!${editing} && !document.querySelector('#cookieText').value.trim()) {
+        status.textContent = '请先扫码登录或手动导入 Cookie。';
+        scanLogin.focus();
+        return;
+      }
       clearInterval(scanTimer);
       status.className = ''; status.textContent = ''; submit.disabled = true;
       const payload = Object.fromEntries(new FormData(form));

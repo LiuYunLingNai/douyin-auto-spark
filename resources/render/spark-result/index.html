@@ -9,22 +9,17 @@
 <div id="container">
 
   <div class="masthead">
-    <span>Spark Report</span>
+    <span>Douyin Auto Spark</span>
     <span class="rg">{{time}}</span>
   </div>
 
   <!-- 页头 -->
   <header class="head">
     <div>
-      <div class="eyebrow">Execution Result</div>
-      <h1 class="title">{{if failCount}}部分未完成{{else}}火花已续上{{/if}}</h1>
+      <h1 class="title">{{if failCount}}{{if sent}}部分发送成功{{else}}本次发送失败{{/if}}{{else}}消息已提交{{/if}}</h1>
       <div class="sub">{{trigger}}</div>
     </div>
-    {{if failCount}}
-    <div class="ver tag err">{{failCount}} 个账号异常</div>
-    {{else}}
-    <div class="ver tag ok">全部成功</div>
-    {{/if}}
+    {{@sparkMark}}
   </header>
 
   <!-- 概览 -->
@@ -39,7 +34,7 @@
     <div class="sec-h">
       <span class="no">01</span>
       <span class="n">发送成功</span>
-      <span class="d"><span class="en">{{okCount}} Accounts</span></span>
+      <span class="d">{{okCount}} 个账号</span>
     </div>
     {{each successes item}}
     <div class="res ok">
@@ -54,11 +49,11 @@
     <div class="sec-h">
       <span class="no">{{okCount ? '02' : '01'}}</span>
       <span class="n">需要检查</span>
-      <span class="d"><span class="en">{{failCount}} Accounts</span></span>
+      <span class="d">{{failCount}} 个账号</span>
     </div>
     {{each failures item}}
     <div class="res fail">
-      <div class="rn">{{item.accountName}}</div>
+      <div class="rn">{{item.accountName}}{{if item.sent}}<small>已发 {{item.sent}} 条</small>{{/if}}</div>
       <div class="rm">{{item.message}}</div>
     </div>
     {{/each}}
@@ -66,7 +61,7 @@
   {{/if}}
 
   <div class="foot">
-    {{if failCount}}失败的账号可点击下方按钮单独重试 · 多为 Cookie 失效或会话名变更导致{{else}}明天同一时间自动执行 · 也可发送 #抖音续火 手动触发{{/if}}
+    {{if failCount}}重试会再次执行该账号的全部目标，请先核对已发送的消息。{{else}}发送 <b>#抖音账号列表</b> 查看已配置的会话{{/if}}
   </div>
 </div>
 </body>

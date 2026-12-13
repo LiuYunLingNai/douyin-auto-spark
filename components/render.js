@@ -1,14 +1,11 @@
 /**
  * UI 渲染层 —— 把插件的文字输出升级为「图片卡片 + QQBot 按钮」
  *
- * 视觉规范：douyin-ui-spec（深色 #161823 / 洋红 #FE2C55 / 青 #25F4EE / 900px 画布）
  * 渲染链路：e.runtime.render('douyin-auto-spark', 'render/<page>/index', data, { retType:'base64' })
  *           → TRSS 渲染器写 temp/html 并用 Puppeteer 截 #container
  * 按钮链路：globalThis.segment.button(...rows)（QQBot-Plugin 公开 API，不修改其任何文件）；
  *           平台 callback 通道受限，统一用 input + enter:true（自动填入并发送指令）。
  *
- * 降级策略：config.render.enabled === false、无 segment.button（非 QQBot 适配器）
- *           或渲染抛错时，自动回退原有纯文字回复 —— 功能逻辑零改动。
  */
 import path from 'node:path'
 import fs from 'node:fs'
@@ -19,6 +16,11 @@ import { formatNameList } from './format.js'
 const PLUGIN_NAME = 'douyin-auto-spark'
 const COMPONENT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const HELP_FILE = path.join(COMPONENT_ROOT, 'config', 'help.js')
+export const SPARK_MARK = `<svg class="mark" aria-hidden="true" viewBox="0 0 120 120" fill="none">
+  <path fill="#ff8349" d="M65 4c5 31-39 38-22 65 4-15 17-21 27-25 2 11 13 13 16 27 7-10 7-18 5-26 31 35 6 70-30 70-37 0-60-36-37-68 0 9 2 12 5 14C22 35 57 28 65 4Z"/>
+  <path fill="#ffda89" d="M65 60c0 14 17 22 15 36-2 11-9 17-20 17-16 0-27-14-18-30 2 6 5 8 8 9-3-15 12-22 15-32Z"/>
+  <path fill="#fff4d9" d="m94 7 4 12 12 4-12 4-4 12-4-12-12-4 12-4Z M19 14l2 7 7 2-7 2-2 7-2-7-7-2 7-2Z"/>
+</svg>`
 
 /* ---------------- 图标（douyin-ui-spec §2，原创绘制，24×24 / 2px 描边） ---------------- */
 
@@ -126,6 +128,7 @@ export async function buildHelpData({ e, version, accountCount, targetCount, sch
   }
 
   return {
+    sparkMark: SPARK_MARK,
     helpCfg: {
       title: helpCfg.title || '抖音续火',
       subTitle: helpCfg.subTitle || 'DOUYIN AUTO SPARK',
@@ -144,6 +147,7 @@ export function buildAccountListData(accounts = []) {
   const targetCount = accounts.reduce((total, account) => total + (account.targetNames?.length || 0), 0)
   const customTplCount = accounts.filter((account) => account.messageTemplate).length
   return {
+    sparkMark: SPARK_MARK,
     hasAccount: count > 0,
     count,
     targetCount,
@@ -165,9 +169,10 @@ export function buildSparkResultData(result = {}, { trigger = '手动执行' } =
   const now = new Date()
   const pad = (value) => String(value).padStart(2, '0')
   return {
+    sparkMark: SPARK_MARK,
     time: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`,
     trigger,
-    sent: result.sent ?? successes.reduce((total, item) => total + (item.sent || 0), 0),
+    sent: result.sent ?? [...successes, ...failures].reduce((total, item) => total + (item.sent || 0), 0),
     okCount: successes.length,
     failCount: failures.length,
     successes,
@@ -261,17 +266,25 @@ export async function renderCard(e, page, data = {}, { buttons = null, fallback 
   const tplPath = `render/${page}/index`
   const saveId = `douyin-spark-${page}-${Date.now()}`
 
+  let img
   try {
-    // 统一取 base64 自己发：不传 retType 时 TRSS 截图失败也返回 true，回退文字就永远发不出去
-    const img = await e.runtime.render(PLUGIN_NAME, tplPath, { saveId, ...data }, { retType: 'base64' })
-    if (img) {
-      await e.reply(rows?.length && seg?.button ? [img, seg.button(...rows)] : img)
-      return true
-    }
-    logger.warn('[抖音续火] 渲染返回空结果，回退文字输出')
+    const rendered = await e.runtime.render(PLUGIN_NAME, tplPath, { saveId, ...data }, { retType: 'base64' })
+    img = rendered instanceof Uint8Array && seg?.image ? seg.image(Buffer.from(rendered)) : rendered
   } catch (error) {
-    logger.error('[抖音续火] 渲染图片失败，已回退文字输出', error)
+    logger.error(`[抖音续火] ${page} 渲染失败`, error.message)
   }
+  if (img) {
+    const withButtons = rows?.length && typeof seg?.button === 'function'
+    for (const buttonsEnabled of withButtons ? [true, false] : [false]) {
+      try {
+        const result = await e.reply(buttonsEnabled ? [img, seg.button(...rows)] : img)
+        if (result !== false && !result?.error && result?.status !== 'failed' && !(Number(result?.retcode) > 0)) return true
+      } catch (error) {
+        logger.warn(`[抖音续火] ${page} 图片发送异常，${error.message}`)
+      }
+      logger.warn(`[抖音续火] ${page} ${buttonsEnabled ? '带按钮发送失败，改发图片' : '图片发送失败，回退文字'}`)
+    }
+  } else logger.warn(`[抖音续火] ${page} 未生成图片，回退文字`)
 
   if (fallback) await e.reply(fallback)
   return false

@@ -16,28 +16,28 @@
   <!-- 页头 -->
   <header class="head">
     <div>
-      <div class="eyebrow">Command Reference</div>
       <h1 class="title">{{helpCfg.title}}</h1>
       <div class="sub">{{helpCfg.subTitle}}</div>
     </div>
+    {{@sparkMark}}
   </header>
 
   <!-- 概览 -->
   <div class="stats">
     <div class="stat"><div class="v co">{{accountCount}}</div><div class="k">我的账号</div></div>
     <div class="stat"><div class="v cc">{{targetCount}}</div><div class="k">续火会话</div></div>
-    <div class="stat"><div class="v" style="font-size:24px;font-family:var(--sans);font-weight:700;line-height:1.9">{{scheduleDesc}}</div><div class="k">定时任务</div></div>
+    <div class="stat"><div class="v schedule">{{scheduleDesc}}</div><div class="k">定时任务</div></div>
   </div>
 
   <!-- 指令分组 -->
   {{each helpGroup group}}
   <section class="sec">
     <div class="sec-h">
-      <span class="no">{{$index + 1 < 10 ? '0' : ''}}{{$index + 1}}</span>
+      <span class="no">{{@group.icon}}</span>
       <span class="n">{{group.group}}</span>
       <span class="d">{{group.list.length}} 条{{if group.auth === 'master'}} · 仅主人{{/if}}</span>
     </div>
-    <div class="rows" style="grid-template-columns:repeat({{colCount}},1fr);column-gap:48px">
+    <div class="rows cols-{{colCount}}" style="grid-template-columns:repeat({{colCount}},minmax(0,1fr))">
       {{each group.list item}}
       <div class="row">
         <div class="cmd">{{item.title}}</div>
@@ -49,8 +49,7 @@
   {{/each}}
 
   <div class="foot">
-    点击下方按钮快捷操作 · <b>Cookie 仅保存在本地数据库</b>，不上传任何服务器<br>
-    网页配置链接为一次性凭证，请勿转发他人 · 仅供学习交流使用
+    首次使用请私聊发送 <b>#抖音添加账号</b>，配置链接请勿转发。
   </div>
 </div>
 </body>

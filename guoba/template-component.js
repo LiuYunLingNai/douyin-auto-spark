@@ -22,7 +22,14 @@ export function registerTemplateEditor(vue, componentMap, tools) {
   .spark-template .st-emoji-grid img{display:block;width:64px;height:64px;object-fit:contain;margin:0 auto 8px}
   .spark-template .st-emoji-image{display:block;width:96px;height:96px;object-fit:contain;margin:8px 0}
   .spark-template .st-inline-emoji{display:inline-block;width:1.5em;height:1.5em;object-fit:contain;vertical-align:middle;margin:0}
-  .spark-template select{max-width:100%;font:inherit;padding:6px}.spark-template .st-emoji-panel input{min-width:0}
+  .spark-template .st-block,.spark-template .st-source,.spark-template .st-url,.spark-template button{border-radius:9px}
+  .spark-template .st-preview{display:grid;gap:10px;padding:16px;background:#eef3fa;border:0;border-radius:14px;color:#1d304b}
+  .spark-template .st-preview p{margin:0;max-width:90%;justify-self:end;padding:10px 14px;background:#193757;color:#fff;border-radius:14px 14px 3px 14px}
+  .spark-template .st-preview .st-image{justify-self:end;border-radius:12px;margin:0}
+  .spark-template .st-emoji-grid img{width:48px;height:48px}
+  .spark-template .st-actions span{min-width:100px;overflow-wrap:anywhere}
+  .spark-template .st-tools button:hover,.spark-template .st-emoji-grid button:hover{border-color:#ed884d}
+  [data-theme=dark] .spark-template .st-preview{background:#101b2b;color:#edf3fb}
   [data-theme=dark] .spark-template .st-block,[data-theme=dark] .spark-template button,[data-theme=dark] .spark-template .st-url,[data-theme=dark] .spark-template .st-source{border-color:#595959}
   [data-theme=dark] .spark-template .st-token{background:#111d2c;color:#69c0ff;border-color:#177ddc}
   `

@@ -9,17 +9,17 @@
 <div id="container">
 
   <div class="masthead">
-    <span>Spark Accounts</span>
+    <span>Douyin Auto Spark</span>
     <span class="rg">{{count}} 个账号</span>
   </div>
 
   <!-- 页头 -->
   <header class="head">
     <div>
-      <div class="eyebrow">My Accounts</div>
       <h1 class="title">我的抖音账号</h1>
       <div class="sub">账号别名、续火会话与消息模板一览</div>
     </div>
+    {{@sparkMark}}
   </header>
 
   {{if hasAccount}}
@@ -36,17 +36,13 @@
     <div class="sec-h">
       <span class="no">01</span>
       <span class="n">账号明细</span>
-      <span class="d"><span class="en">Send Targets</span></span>
     </div>
     {{each accounts acc}}
     <div class="acc">
       <div class="idx">{{acc.index}}</div>
       <div>
-        <div class="nm">{{acc.name}}{{if acc.douyinUid}} <span class="tag cyan" style="vertical-align:4px">已解析 UID</span>{{/if}}</div>
+        <div class="nm">{{acc.name}}{{if acc.hasTemplate}}<span class="tag cyan">专属模板</span>{{else}}<span class="tag">默认模板</span>{{/if}}</div>
         <div class="tg">会话 · {{acc.targets}}</div>
-        <div class="tg" style="margin-top:6px">
-          {{if acc.hasTemplate}}<span class="tag cyan">自定义模板</span>{{else}}<span class="tag">默认随机一言</span>{{/if}}
-        </div>
       </div>
       <div class="side">
         <div class="cnt">{{acc.targetCount}}</div>
