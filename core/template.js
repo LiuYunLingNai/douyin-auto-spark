@@ -12,14 +12,20 @@ export const variables = {
 }
 export const quote = () => quotes[randomInt(quotes.length)]
 export const quoteCount = quotes.length
-const marker = /{{image:([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})}}/g
+const marker = /{{(image:[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}|spark_emoji)}}/g
 export function validate(value, ownsImage) {
   const s = text(value, 2000, true)
   let count = 0
+  let sparkEmojiSeen = false
   const rest = s
     .replace(marker, (_, key) => {
+      if (key === "spark_emoji") {
+        check(!sparkEmojiSeen, "每份模板最多插入一个续火花")
+        sparkEmojiSeen = true
+        return "[续火花]"
+      }
       check(++count <= 10, "每份模板最多 10 张图片")
-      check(ownsImage?.(key), "图片不存在或不属于当前用户")
+      check(ownsImage?.(key.slice(6)), "图片不存在或不属于当前用户")
       return "[图片]"
     })
     .replace(/{{\s*(\w+)\s*}}/g, (_, key) => {
@@ -50,7 +56,9 @@ export function preview(
   const parts = []
   for (const [i, part] of s.split(marker).entries()) {
     if (i % 2) {
-      parts.push({ type: "image", value: part })
+      parts.push(part === "spark_emoji"
+        ? { type: "sparkEmoji", value: "续火花" }
+        : { type: "image", value: part.slice(6) })
       continue
     }
     const value = part
@@ -59,5 +67,8 @@ export function preview(
       .trim()
     if (value) parts.push({ type: "text", value })
   }
-  return { text: text(parts.map(p => (p.type === "image" ? "[图片]" : p.value)).join("\n")), parts }
+  return {
+    text: text(parts.map(p => p.type === "text" ? p.value : `[${p.type === "image" ? "图片" : "续火花"}]`).join("\n")),
+    parts,
+  }
 }

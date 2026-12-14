@@ -156,6 +156,12 @@ components:
           type: string
         targets:
           type: integer
+        sparkEmojiConfigured:
+          type: boolean
+        sparkEmojiExpires:
+          type:
+            - integer
+            - "null"
       required:
         - id
         - uid
@@ -169,6 +175,8 @@ components:
         - created
         - error
         - targets
+        - sparkEmojiConfigured
+        - sparkEmojiExpires
     Checked:
       type: object
       properties:
@@ -357,6 +365,7 @@ components:
                 enum:
                   - text
                   - image
+                  - sparkEmoji
               value:
                 type: string
             required:
@@ -1088,6 +1097,8 @@ paths:
                 enabled:
                   type: boolean
                 template:
+                  type: string
+                sparkEmojiUrl:
                   type: string
               required: []
               additionalProperties: false

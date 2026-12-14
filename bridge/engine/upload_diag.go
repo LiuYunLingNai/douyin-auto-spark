@@ -11,8 +11,7 @@ import (
 	"regexp"
 )
 
-// UploadError deliberately excludes request URLs, headers, transport messages and
-// response bodies. The worker may return only these fields to the plugin.
+// UploadError carries only fields safe to report.
 type UploadError struct {
 	Stage, Kind, BizCode, CheckCode string
 	HTTPStatus                      int
@@ -48,8 +47,7 @@ func uploadTransportKind(err error) string {
 	}
 }
 
-// A nil body stops the stage immediately. On success, the upstream parser can
-// still return the diagnostic if its required fields are missing or malformed.
+// A nil body ends the upload stage.
 func uploadResponse(client *http.Client, req *http.Request, stage string) ([]byte, *UploadError) {
 	d := &UploadError{Stage: stage}
 	resp, err := client.Do(req)
@@ -90,14 +88,13 @@ func uploadResponse(client *http.Client, req *http.Request, stage string) ([]byt
 			if d.BizCode == "" {
 				d.BizCode = uploadCode(serviceErr.CodeN, serviceErr.Code)
 			}
-			// A named VOD error is useful for classification, but don't echo it.
+			// Keep VOD error names private.
 			var name string
 			_ = json.Unmarshal(serviceErr.Code, &name)
 			rejected = name != "" && name != "0"
 		}
 		rejected = rejected || d.BizCode != ""
-		// Generic top-level codes differ across services. Outside TOS, keep
-		// them as context only if the normal upload parser also finds an error.
+		// Outside TOS, generic codes only add context.
 		code := uploadCode(meta.Code)
 		if d.BizCode == "" && ((stage == "put" && code != "2000") || (stage != "put" && code != "200")) {
 			d.BizCode = code

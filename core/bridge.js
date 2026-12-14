@@ -11,6 +11,9 @@ export const failures = {
   upload_failed: "图片上传失败",
   invalid_image: "图片无效或已删除",
   image_unsupported: "请联系主人执行 #抖音安装依赖 更新桥接",
+  emoji_unsupported: "桥接不支持续火花，请执行 #抖音安装依赖",
+  emoji_missing: "账号未设置续火花地址",
+  emoji_expired: "续火花地址已过期",
   template_changed: "图文已有部分发送，模板已变更，当天不再补发",
   expired: "登录已失效",
   unverified: "无法确认账号身份",
@@ -57,7 +60,7 @@ function uploadLabel(detail) {
   }
   return ""
 }
-// Only the bridge's known diagnostic tags should be persisted for uploads.
+// Store only known upload tags.
 export function uploadFailure(e) {
   const reason = ["image_unsupported", "invalid_image"].includes(e.reason)
     ? e.reason
@@ -67,9 +70,16 @@ export function uploadFailure(e) {
   if (!uploadLabel(diag.detail)) diag.detail = ""
   return { reason, diag }
 }
+const emojiHelp = {
+  emoji_missing: "请在个人页「账号与定时」选中执行账号，填写原生续火花的 CDN 地址并保存，再重试失败项。",
+  emoji_expired: "请在执行账号的设置中换一个有效的原生续火花地址，再重试失败项。",
+  emoji_unsupported: "请由机器人主人发送 #抖音安装依赖 更新 JumpByte 桥接，再重试失败项。",
+}
 export function diagnosticDetail(reason, detail) {
-  if (reason !== "upload_failed") return detail === reason ? "" : detail || ""
-  return uploadLabel(detail) || "桥接未提供上传详情，请联系主人执行 #抖音安装依赖 检查更新"
+  if (reason === "upload_failed")
+    return uploadLabel(detail) || "桥接未提供上传详情，请联系主人执行 #抖音安装依赖 检查更新"
+  if (detail && detail !== reason) return detail
+  return Object.hasOwn(emojiHelp, reason) ? emojiHelp[reason] : ""
 }
 export function bridgeError(key, rawDiag = null) {
   const reason = Object.hasOwn(failures, key) ? key : "offline"
@@ -121,7 +131,7 @@ export function worker() {
         if (closed || pending) return reject(bridgeError("closed"))
         const timer = setTimeout(
           () => close("timeout"),
-          // Allow the four HTTP timeouts (30 + 30 + 180 + 30) to report their own stage.
+          // Let each upload stage report its own timeout.
           ({ login: 240, list: 180, upload: 285, version: 5 }[action] || 45) * 1000,
         )
         pending = { resolve, reject, timer, event }

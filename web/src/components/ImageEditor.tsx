@@ -3,6 +3,7 @@ import { api, ApiError } from "../api"
 import type { PreviewResult } from "../types"
 
 const tag = /{{image:([a-f0-9-]{36})}}/g
+const sparkEmojiTag = "{{spark_emoji}}"
 const maxImageBytes = 5 * 1024 * 1024
 function readFile(file: Blob) {
   return new Promise<string>((resolve, reject) => {
@@ -19,7 +20,7 @@ async function importImage(link: string) {
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 422) throw error
   }
-  // The user's browser may have a different route to a CORS-enabled image.
+  // Try CORS-enabled sources from the browser.
   let res
   try {
     res = await fetch(link, {
@@ -82,7 +83,7 @@ export function MessagePreview({ result }: { result: PreviewResult }) {
         p.type === "image" ? (
           <Photo key={i + p.value} id={p.value} />
         ) : (
-          <div key={i}>{p.value}</div>
+          <div key={i}>{p.type === "sparkEmoji" ? "[续火花]" : p.value}</div>
         ),
       ) ?? result.text}
     </div>
@@ -108,14 +109,22 @@ export function ImageEditor({ id, value, onChange, placeholder }: Props) {
       unique[Number(n) - 1] ? `{{image:${unique[Number(n) - 1]}}}` : match,
     )
   function insert(key: string) {
-    if (!area.current) return
     const marker = `{{image:${key}}}`
+    insertMarker(marker)
+  }
+  function insertMarker(marker: string) {
+    if (!area.current) return
     const current = latest.current.value
-    if ([...current.matchAll(tag)].length >= 10 || current.length + marker.length > 2000) {
+    if (marker === sparkEmojiTag && current.includes(marker)) return
+    if (marker !== sparkEmojiTag && [...current.matchAll(tag)].length >= 10) {
       setError("每份模板最多 10 张图片，含图片标记不超过 2000 字符")
       return
     }
-    // Preserve the cursor position if the user selected the insertion point.
+    if (current.length + marker.length > 2000) {
+      setError("模板含图片和表情标记不能超过 2000 字符")
+      return
+    }
+    // Insert at the selected cursor position.
     let pos = current.length
     if (value === current && area.current.dataset.touched) {
       const end = area.current.selectionEnd
@@ -207,6 +216,14 @@ export function ImageEditor({ id, value, onChange, placeholder }: Props) {
         </div>
       )}
       <div className="chip-row">
+        <button
+          type="button"
+          className="btn btn-sm"
+          disabled={busy || value.includes(sparkEmojiTag)}
+          onClick={() => insertMarker(sparkEmojiTag)}
+        >
+          插入续火花
+        </button>
         <input
           type="file"
           hidden

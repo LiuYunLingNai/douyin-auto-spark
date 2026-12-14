@@ -63,6 +63,8 @@ const schemas = {
     created: integer,
     error: string,
     targets: integer,
+    sparkEmojiConfigured: boolean,
+    sparkEmojiExpires: date,
   }),
   Checked: object({ login }),
   Job: object({ id: string }),
@@ -105,7 +107,7 @@ const schemas = {
   Variables: object(Object.fromEntries(Object.keys(variables).map(k => [k, string]))),
   Preview: object({
     text: string,
-    parts: array(object({ type: enumeration("text", "image"), value: string })),
+    parts: array(object({ type: enumeration("text", "image", "sparkEmoji"), value: string })),
   }),
   ImageItem: object({ id: string, mime: string, bytes: integer, created: integer }),
   ImageUpload: object({ id: string, marker: string }),

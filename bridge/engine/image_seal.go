@@ -11,8 +11,7 @@ import (
 	"strings"
 )
 
-// Match the IM image container used by fox-glaze/jumpbyte-plugin: nonce,
-// ciphertext, then GCM tag. The original image digest is wire metadata.
+// Seal as nonce, ciphertext, then GCM tag.
 func sealChatImage(plain []byte) (blob []byte, keyHex, digest string, err error) {
 	key := make([]byte, 32)
 	rand.Read(key)

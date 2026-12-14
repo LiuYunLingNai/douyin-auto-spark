@@ -15,7 +15,7 @@ import { bridgeError, diagnosticDetail, uploadFailure } from "./bridge.js"
 export function runner(s) {
   const { run, one, all, tx } = s.db
   const pending = new Map()
-  // A crash after handing off to JumpByte cannot prove non-delivery.
+  // Interrupted sends have unknown outcomes.
   tx(() => {
     run(
       `UPDATE accounts SET scheduled='' WHERE scheduled=? AND id IN (
@@ -215,9 +215,17 @@ export function runner(s) {
           continue
         }
         const offset = progress?.nextPart ?? 0
-        // Prepare all images before the first message. Uploading alone never sends a chat.
+        const remaining = parts.slice(offset)
+        if (remaining.some(part => part.type === "sparkEmoji")) {
+          const error = w.sparkEmoji ? s.account.sparkEmoji(u, a).error : "emoji_unsupported"
+          if (error) {
+            update(c, "failed", error)
+            continue
+          }
+        }
+        // Upload images before sending any message.
         try {
-          for (const part of parts.slice(offset)) {
+          for (const part of remaining) {
             if (part.type !== "image" || uploaded.has(part.value)) continue
             allowed()
             if (!w.images) throw bridgeError("image_unsupported")
@@ -250,13 +258,20 @@ export function runner(s) {
           update(c, "cancelled", "deselected")
           continue
         }
-        // Reserve before sending. An interrupted request blocks repeats for the day.
+        // Reserve the target before sending.
         update(c, "sending")
         try {
           for (let index = offset; index < parts.length; index++) {
             allowed()
             const part = parts[index]
-            const payload = part.type === "image" ? { imageId: part.value } : { text: part.value }
+            let payload
+            if (part.type === "sparkEmoji") {
+              const emoji = s.account.sparkEmoji(u, a)
+              if (emoji.error) throw bridgeError(emoji.error)
+              payload = { url: emoji.url }
+            } else {
+              payload = part.type === "image" ? { imageId: part.value } : { text: part.value }
+            }
             const r = await w.request(part.type, { convId: c, shortId: chat.shortId, ...payload })
             if (!/^[1-9]\d*$/.test(r.messageId))
               throw bridgeError("unknown", { detail: "missing_server_msg_id" })
@@ -274,7 +289,8 @@ export function runner(s) {
           }
           update(c, "success")
         } catch (e) {
-          if (e.reason === "rejected") update(c, "failed", "rejected", e)
+          if (["rejected", "emoji_missing", "emoji_expired"].includes(e.reason))
+            update(c, "failed", e.reason, e)
           else {
             // Uncertain outcomes must never be auto-retried on the same day.
             update(c, "unknown", e.reason || "unknown", e)

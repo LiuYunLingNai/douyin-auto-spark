@@ -14,7 +14,7 @@ const git = (...args) =>
 const work = path.join(root, ".build", revision)
 const out = path.join(root, "artifacts")
 fs.mkdirSync(out, { recursive: true })
-// Only read committed sources. All adaptations live in the build directory.
+// Copy the pinned sources into the build directory.
 for (const file of git("ls-tree", "--name-only", "-r", revision, "internal", "go.mod", "go.sum")
   .toString()
   .trim()
@@ -33,7 +33,7 @@ function adapt(file, changes) {
   }
   fs.writeFileSync(dest, text)
 }
-// ID precision, pagination, display names and receipt fields. See upstream project credits.
+// Preserve ID precision and receipt fields.
 adapt("login/client.go", [
   [
     "if err := json.Unmarshal(data, &out);",
@@ -64,8 +64,24 @@ adapt("engine/client.go", [
     "type SendResult struct {\n HTTPStatus int\n EnvelopeStatus, Status, Check uint64\n Review string",
   ],
 ])
-// Limit the upload diagnostics to the failing response. Upstream's snippet(rb)
-// may contain private data, and its HTTP status is no longer available later.
+adapt("engine/imactions.go", [
+  [
+    "type imapiEmojiContent struct {",
+    `type imapiEmojiContent struct {
+  EmojiSource string \`json:"emoji_source,omitempty"\`
+  EmojiType string \`json:"emoji_type,omitempty"\`
+  StickerType int \`json:"sticker_type,omitempty"\`
+  Version int \`json:"version,omitempty"\``,
+  ],
+  [
+    "return c.dispatchSend(convID, shortID, jsonNoEscape(content), msgTypeEmoji)",
+    `if e.DisplayName == "续火花" {
+  content.EmojiSource, content.EmojiType, content.StickerType, content.Version = "system_provided", "lite_emoji", 12, 2
+ }
+ return c.dispatchSend(convID, shortID, jsonNoEscape(content), msgTypeEmoji)`,
+  ],
+])
+// Keep status codes and omit raw response bodies.
 for (const file of ["upload_diag.go", "image_seal.go"]) {
   fs.copyFileSync(path.join(root, "bridge/engine", file), path.join(work, "internal/engine", file))
 }
@@ -112,7 +128,7 @@ adapt("engine/upload.go", [
   ],
   ["Skey: skey, Md5: md5s", "Skey: key, Md5: md5s"],
   ["commitUpload(cr stsCreds, sessionKey string)", "commitUpload(cr stsCreds, sessionKey string, imageUpload bool)"],
-  // Stop on an incomplete address before creating a storage request.
+  // Reject incomplete upload addresses.
   [
     "return ua.StoreInfos[0].StoreUri, ua.StoreInfos[0].Auth, ua.UploadHosts[0], ua.SessionKey, nil",
     `if ua.StoreInfos[0].StoreUri != "" && ua.StoreInfos[0].Auth != "" && ua.UploadHosts[0] != "" && ua.SessionKey != "" {
@@ -132,7 +148,7 @@ adapt("engine/upload.go", [
 \t\treturn &UploadError{Stage: "apply", Kind: "invalid"}
 \t}`,
   ],
-  // TOS can encode the success code as either a number or a numeric string.
+  // TOS may return a numeric string.
   ['Code    int    `json:"code"`', 'Code    json.Number `json:"code"`'],
   ["j.Code != 2000", 'j.Code.String() != "2000"'],
   ...[

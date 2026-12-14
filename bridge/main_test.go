@@ -25,7 +25,7 @@ type fakeTransport func(*http.Request) (*http.Response, error)
 func (f fakeTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 func TestUploadDiagnostics(t *testing.T) {
-	// One-pixel GIF. Exercise the actual upload parser without contacting a service.
+	// One-pixel GIF fixture.
 	q := request{ImageID: "sample", Data: "R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="}
 	originalImage, err := base64.StdEncoding.DecodeString(q.Data)
 	if err != nil {
@@ -129,13 +129,47 @@ func TestRejectInvalidImagesBeforeNetwork(t *testing.T) {
 	}
 }
 
+func TestSendSparkEmoji(t *testing.T) {
+	original := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = original })
+	calls := 0
+	http.DefaultTransport = fakeTransport(func(r *http.Request) (*http.Response, error) {
+		calls++
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, field := range []string{
+			`"display_name":"续火花"`, `"aweType":507`, `"emoji_source":"system_provided"`,
+			`"emoji_type":"lite_emoji"`, `"sticker_type":12`, `"version":2`,
+			`"url_list":["https://cdn.douyinpic.com/spark.png"]`,
+		} {
+			if !bytes.Contains(body, []byte(field)) {
+				t.Fatalf("missing emoji message field %s", field)
+			}
+		}
+		// Protobuf f6 -> f100 -> f1, server message ID 123.
+		ack := []byte{0x32, 0x05, 0xa2, 0x06, 0x02, 0x08, 0x7b}
+		return &http.Response{StatusCode: 200, Header: make(http.Header), Body: io.NopCloser(bytes.NewReader(ack))}, nil
+	})
+	c := engine.New("", "1", "1")
+	q := request{ConvID: "0:1:1:2", ShortID: "456", URL: "https://cdn.douyinpic.com/spark.png"}
+	if got := sendSparkEmoji(c, q); got["messageId"] != "123" {
+		t.Fatalf("wrong receipt: %#v", got)
+	}
+	q.URL = "https://douyinpic.com.example/spark.png"
+	if got := sendSparkEmoji(c, q); got["error"] != "invalid" || calls != 1 {
+		t.Fatal("unexpected request for invalid CDN URL")
+	}
+}
+
 func TestReceipts(t *testing.T) {
 	r := engine.SendResult{ServerMsgID: "9876543210123456789", HTTPStatus: 200}
 	if receipt(r, nil)["messageId"] != r.ServerMsgID {
 		t.Fatal("id precision")
 	}
 
-	// Transport timeout without HTTP response: must NOT fabricate httpStatus/bizCode/checkCode.
+	// Transport timeouts have no response codes.
 	timeoutRes := receipt(engine.SendResult{}, errors.New("context deadline exceeded (Client.Timeout)"))
 	if timeoutRes["error"] != "unknown" || timeoutRes["detail"] != "request_timeout" {
 		t.Fatalf("unexpected timeout diag: %#v", timeoutRes)
@@ -180,7 +214,7 @@ func TestReceipts(t *testing.T) {
 		t.Fatalf("detail must redact sensitive tokens/cookies: %q", detail)
 	}
 
-	// Ambiguous check flag without rejection status: must remain unknown (never auto-retry)
+	// An ambiguous review stays unknown.
 	r3 := engine.SendResult{HTTPStatus: 200, Status: 0, Check: 55}
 	amb := receipt(r3, nil)
 	if amb["error"] != "unknown" || amb["checkCode"] != "55" || amb["detail"] != "review_check_unconfirmed" {

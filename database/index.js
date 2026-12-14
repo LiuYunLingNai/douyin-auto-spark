@@ -34,7 +34,7 @@ export function database(dir) {
       throw e
     }
   }
-  if (one("PRAGMA user_version").user_version > 3) throw Error("请使用新版续火插件")
+  if (one("PRAGMA user_version").user_version > 4) throw Error("请使用新版续火插件")
   tx(() => {
     db.exec(`
  CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,adapter TEXT,bot TEXT,qq TEXT,nickname TEXT,disabled INTEGER DEFAULT 0,created INTEGER,lastSeen INTEGER, UNIQUE(adapter,bot,qq));
@@ -67,7 +67,8 @@ export function database(dir) {
     }
     db.exec(`CREATE TABLE IF NOT EXISTS images(id TEXT PRIMARY KEY,userId TEXT NOT NULL REFERENCES users ON DELETE CASCADE,hash TEXT NOT NULL,mime TEXT NOT NULL,content BLOB NOT NULL,created INTEGER NOT NULL,UNIQUE(userId,hash));
     CREATE TABLE IF NOT EXISTS image_progress(accountId TEXT REFERENCES accounts ON DELETE CASCADE,convId TEXT,day TEXT,digest TEXT NOT NULL,nextPart INTEGER NOT NULL,PRIMARY KEY(accountId,convId,day));
-    PRAGMA user_version=3;`)
+    CREATE TABLE IF NOT EXISTS spark_emojis(accountId TEXT PRIMARY KEY REFERENCES accounts ON DELETE CASCADE,secret TEXT NOT NULL,expires INTEGER);
+    PRAGMA user_version=4;`)
   })
   function seal(data, uid) {
     const iv = randomBytes(12),

@@ -52,6 +52,8 @@ export type Account = {
   created: number
   error: string
   targets: number
+  sparkEmojiConfigured: boolean
+  sparkEmojiExpires: number | null
 }
 export type Checked = {
   login: "online" | "expired" | "unknown"
@@ -111,7 +113,7 @@ export type Variables = {
 export type Preview = {
   text: string
   parts: Array<{
-    type: "text" | "image"
+    type: "text" | "image" | "sparkEmoji"
     value: string
   }>
 }

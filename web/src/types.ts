@@ -59,6 +59,8 @@ export type Account = {
   created: number
   error: string
   targets: number
+  sparkEmojiConfigured: boolean
+  sparkEmojiExpires: number | null
 }
 
 export type Checked = {
@@ -146,7 +148,7 @@ export type VariablesMap = {
 }
 
 export type PreviewResult = {
-  parts: {type:'image'|'text';value:string}[]
+  parts: {type:'image'|'text'|'sparkEmoji';value:string}[]
   text: string
 }
 

@@ -333,7 +333,7 @@ export function TemplatesView({
                           wordBreak: "break-word",
                         }}
                       >
-                        {item.template.replace(/{{image:[a-f0-9-]+}}/g,"[图片]") || "（空模板，将自动回退随机一言）"}
+                        {item.template.replace(/{{image:[a-f0-9-]+}}/g,"[图片]").replaceAll("{{spark_emoji}}","[续火花]") || "（空模板，将自动回退随机一言）"}
                       </div>
                     </div>
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>

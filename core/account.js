@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto"
 import { check, found, day, id, text, time, flag, Problem, page } from "./common.js"
+import { sparkEmojiLink } from "./spark-emoji.js"
 const token = () => randomBytes(32).toString("base64url")
 function alias(s) {
   s = text(s, 64)
@@ -107,10 +108,14 @@ export function accounts(s) {
   function list(u) {
     user(u)
     return all(
-      `SELECT id,uid,name,nickname,enabled,paused,login,time,template,created,error,
- (SELECT count(*) FROM chats WHERE accountId=accounts.id AND selected=1) AS targets FROM accounts WHERE userId=? ORDER BY created`,
+      `SELECT accounts.id,uid,name,nickname,enabled,paused,time,login,template,created,error,
+ e.accountId IS NOT NULL AS sparkEmojiConfigured,e.expires AS sparkEmojiExpires,
+ (SELECT count(*) FROM chats WHERE accountId=accounts.id AND selected=1) AS targets
+ FROM accounts LEFT JOIN spark_emojis e ON e.accountId=accounts.id WHERE userId=? ORDER BY created`,
       u,
-    ).map(r => ({ ...r, enabled: !!r.enabled, paused: !!r.paused }))
+    ).map(r => ({
+      ...r, enabled: !!r.enabled, paused: !!r.paused, sparkEmojiConfigured: !!r.sparkEmojiConfigured,
+    }))
   }
   function available(u, name, a = "") {
     check(
@@ -226,15 +231,28 @@ export function accounts(s) {
     const old = get(u, a)
     const name = alias(b.name ?? old.name)
     available(u, name, a)
-    run(
-      "UPDATE accounts SET name=?,time=?,enabled=?,template=? WHERE id=?",
-      name,
-      time(b.time ?? old.time),
-      flag(b.enabled ?? !!old.enabled),
-      s.images.validate(u, b.template ?? old.template),
-      a,
-    )
+    const emoji = b.sparkEmojiUrl ? sparkEmojiLink(b.sparkEmojiUrl, s.now()) : null
+    tx(() => {
+      run(
+        "UPDATE accounts SET name=?,time=?,enabled=?,template=? WHERE id=?",
+        name, time(b.time ?? old.time), flag(b.enabled ?? !!old.enabled),
+        s.images.validate(u, b.template ?? old.template), a,
+      )
+      if (emoji) {
+        run(
+          `INSERT INTO spark_emojis VALUES(?,?,?) ON CONFLICT(accountId) DO UPDATE SET secret=excluded.secret,expires=excluded.expires`,
+          a, seal({ url: emoji.url }, "spark_emoji:" + a), emoji.expires,
+        )
+      } else if (b.sparkEmojiUrl === "") run("DELETE FROM spark_emojis WHERE accountId=?", a)
+    })
     return list(u).find(x => x.id === a)
+  }
+  function sparkEmoji(u, a) {
+    get(u, a)
+    const row = one("SELECT secret,expires FROM spark_emojis WHERE accountId=?", a)
+    if (!row) return { error: "emoji_missing" }
+    if (row.expires !== null && row.expires <= s.now()) return { error: "emoji_expired" }
+    return { url: open(row.secret, "spark_emoji:" + a).url }
   }
   function remove(u, a) {
     revoke(u, a)
@@ -260,6 +278,7 @@ export function accounts(s) {
         a,
       )
       w.images = info.images === true
+      w.sparkEmoji = info.sparkEmoji === true
       return w
     } catch (e) {
       w.close()
@@ -374,6 +393,7 @@ export function accounts(s) {
     get,
     list,
     patch,
+    sparkEmoji,
     remove,
     connection,
     sync,

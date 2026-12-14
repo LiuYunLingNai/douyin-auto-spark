@@ -17,7 +17,7 @@
 | GET | `/dashboard` | 本人今日统计 | — | Dashboard |
 | GET | `/accounts` | 账号列表 | — | Account[] |
 | GET | `/accounts/:id` | 账号详情 | — | Account |
-| PATCH | `/accounts/:id` | 修改账号 | name,time,enabled,template | Account |
+| PATCH | `/accounts/:id` | 修改账号 | name,time,enabled,template,sparkEmojiUrl | Account |
 | DELETE | `/accounts/:id` | 解绑本人账号，confirm 填账号 ID | confirm! | Saved |
 | POST | `/accounts/:id/check` | 检查登录 | — | Checked |
 | POST | `/login` | 新绑定传 name，重登传 accountId | name,accountId | Job |

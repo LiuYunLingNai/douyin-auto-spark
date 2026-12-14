@@ -164,7 +164,7 @@ export const api = {
   account: (id: string) => request<Account>("GET", `/accounts/${encodeURIComponent(id)}`),
   patchAccount: (
     id: string,
-    patch: Partial<Pick<Account, "name" | "time" | "enabled" | "template">>,
+    patch: Partial<Pick<Account, "name" | "time" | "enabled" | "template">> & { sparkEmojiUrl?: string },
   ) => request<Account>("PATCH", `/accounts/${encodeURIComponent(id)}`, { body: patch }),
   unbindAccount: (id: string, confirm: string) =>
     request<Saved>("DELETE", `/accounts/${encodeURIComponent(id)}`, { body: { confirm } }),

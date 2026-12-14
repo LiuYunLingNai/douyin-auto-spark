@@ -67,7 +67,7 @@ export const routes = [
     "PATCH",
     "/accounts/:id",
     "修改账号",
-    "name,time,enabled,template",
+    "name,time,enabled,template,sparkEmojiUrl",
     ({ s, u, a, b }) => s.account.patch(u, a, b),
   ],
   [

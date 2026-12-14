@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Contact list format based on LiuYunLingNai/douyin-auto-spark (GPL-3.0).
 package main
 
 import (
@@ -23,7 +22,7 @@ import (
 )
 
 type object = map[string]any
-type request struct{ Action, UID, Cookie, DeviceID, Code, ConvID, ShortID, Text, ImageID, Data string }
+type request struct{ Action, UID, Cookie, DeviceID, Code, ConvID, ShortID, Text, ImageID, Data, URL string }
 type chat struct {
 	ID     string `json:"convId"`
 	Short  string `json:"shortId"`
@@ -340,7 +339,7 @@ func receipt(r engine.SendResult, err error) object {
 		}
 		return diagObject("rejected", httpStatus, bizCode, checkCode, detail)
 	}
-	// A check flag without a rejection status is ambiguous. Never retry it automatically.
+	// An ambiguous review flag blocks retry.
 	if r.Check != 0 {
 		detail := reviewText
 		if detail == "" {
@@ -354,7 +353,7 @@ func receipt(r engine.SendResult, err error) object {
 	return object{"messageId": r.ServerMsgID}
 }
 
-// The upload receipt stays in this account's worker. No asset keys go back to the WebUI.
+// Image keys stay in the account worker.
 func upload(c *engine.Client, assets map[string]engine.ImageAsset, q request) object {
 	const maxBytes = 5 << 20
 	if q.ImageID == "" || len(q.Data) > base64.StdEncoding.EncodedLen(maxBytes) {
@@ -386,6 +385,19 @@ func upload(c *engine.Client, assets map[string]engine.ImageAsset, q request) ob
 	return object{"uploaded": true}
 }
 
+var sparkEmojiCDN = regexp.MustCompile(`(?i)\.(douyinpic|douyinstatic|byteimg|douyincdn|pstatp|douyin|douyinvod)\.com$`)
+
+func sendSparkEmoji(c *engine.Client, q request) object {
+	u, err := url.Parse(q.URL)
+	if err != nil || len(q.URL) > 2048 || u.Scheme != "https" || u.User != nil ||
+		u.Port() != "" || u.Fragment != "" || u.Path == "" || u.Path == "/" || !sparkEmojiCDN.MatchString(u.Hostname()) {
+		return object{"error": "invalid"}
+	}
+	return receipt(c.SendEmojiResult(q.ConvID, engine.ParseUint(q.ShortID), engine.EmojiSpec{
+		DisplayName: "续火花", URL: u.String(), ImageType: "png", Width: 100, Height: 100,
+	}))
+}
+
 func main() {
 	var c *engine.Client
 	assets := make(map[string]engine.ImageAsset)
@@ -397,7 +409,7 @@ func main() {
 		var result object
 		switch {
 		case q.Action == "version":
-			result = object{"version": "2.0.0", "revision": "b252442", "images": true, "uploadDiagnostics": true, "encryptedImageUpload": true}
+			result = object{"version": "2.0.0", "revision": "b252442", "images": true, "uploadDiagnostics": true, "encryptedImageUpload": true, "sparkEmoji": true}
 		case q.Action == "login":
 			result = scan()
 		case q.Action == "open":
@@ -410,7 +422,7 @@ func main() {
 				result = object{"error": "unverified"}
 			} else {
 				c = engine.New(q.Cookie, p.UID, q.DeviceID)
-				result = object{"nickname": p.Name, "images": true}
+				result = object{"nickname": p.Name, "images": true, "sparkEmoji": true}
 			}
 		case c == nil:
 			result = object{"error": "closed"}
@@ -420,6 +432,8 @@ func main() {
 			result = receipt(c.SendTextEx(q.ConvID, engine.ParseUint(q.ShortID), q.Text))
 		case q.Action == "upload":
 			result = upload(c, assets, q)
+		case q.Action == "sparkEmoji" && q.ConvID != "":
+			result = sendSparkEmoji(c, q)
 		case q.Action == "image" && q.ConvID != "":
 			if asset, ok := assets[q.ImageID]; ok {
 				result = receipt(c.SendImageResult(q.ConvID, engine.ParseUint(q.ShortID), asset))

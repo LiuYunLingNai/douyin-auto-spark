@@ -34,6 +34,8 @@ export function AccountsView({
   const [time, setTime] = useState("20:00")
   const [enabled, setEnabled] = useState(true)
   const [template, setTemplate] = useState("")
+  const [sparkEmojiUrl, setSparkEmojiUrl] = useState("")
+  const [clearSparkEmoji, setClearSparkEmoji] = useState(false)
   const [saving, setSaving] = useState(false)
   const [checkingId, setCheckingId] = useState<string | null>(null)
   const [previewText, setPreviewText] = useState<PreviewResult|null>(null)
@@ -51,6 +53,8 @@ export function AccountsView({
     setTime(activeAccount.time)
     setEnabled(activeAccount.enabled)
     setTemplate(activeAccount.template)
+    setSparkEmojiUrl("")
+    setClearSparkEmoji(false)
     setPreviewText(null)
     setFormError("")
   }, [activeAccount])
@@ -85,6 +89,9 @@ export function AccountsView({
         time,
         enabled,
         template,
+        ...(sparkEmojiUrl.trim()
+          ? { sparkEmojiUrl: sparkEmojiUrl.trim() }
+          : clearSparkEmoji ? { sparkEmojiUrl: "" } : {}),
       })
       await onRefreshAccounts()
       onToast("账号配置已保存", "ok")
@@ -356,6 +363,38 @@ export function AccountsView({
                   <span className="field-hint">
                     文案优先级：会话专属文案 &gt; 账号文案 &gt; 全局默认文案 &gt; 随机一言
                   </span>
+                </div>
+
+                <div className="field">
+                  <label className="field-label" htmlFor="acc-spark-emoji">原生续火花地址</label>
+                  <input
+                    id="acc-spark-emoji"
+                    className="input"
+                    type="url"
+                    maxLength={2048}
+                    autoComplete="off"
+                    disabled={clearSparkEmoji}
+                    placeholder="粘贴抖音原生续火花的 HTTPS CDN 地址"
+                    value={sparkEmojiUrl}
+                    onChange={ev => setSparkEmojiUrl(ev.target.value)}
+                  />
+                  <span className="field-hint">
+                    {activeAccount.sparkEmojiConfigured
+                      ? activeAccount.sparkEmojiExpires
+                        ? `${activeAccount.sparkEmojiExpires <= Date.now() ? "已过期" : "有效期至"} ${formatBjDateTime(activeAccount.sparkEmojiExpires)}`
+                        : "已设置，链接未声明到期时间"
+                      : "尚未设置"}
+                    。使用「插入续火花」把它加入文案，留空保留现有地址。
+                  </span>
+                  {activeAccount.sparkEmojiConfigured && (
+                    <label>
+                      <input type="checkbox" checked={clearSparkEmoji} onChange={ev => {
+                        setClearSparkEmoji(ev.target.checked)
+                        if (ev.target.checked) setSparkEmojiUrl("")
+                      }} />
+                      保存时清除续火花地址
+                    </label>
+                  )}
                 </div>
 
                 {variables ? (

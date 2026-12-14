@@ -49,7 +49,7 @@ function fixture(t) {
         if (action === "open") {
           assert.equal(data.cookie, "test-secret")
           if (ctx.expired) throw bridgeError("expired")
-          return { nickname: "测试昵称", images: !ctx.oldBridge }
+          return { nickname: "测试昵称", images: !ctx.oldBridge, sparkEmoji: !ctx.oldBridge }
         }
         if (action === "list")
           return {
@@ -63,7 +63,7 @@ function fixture(t) {
           if (ctx.failUpload) throw ctx.failUpload
           return { uploaded: true }
         }
-        if (action === "text" || action === "image") {
+        if (action === "text" || action === "image" || action === "sparkEmoji") {
           ctx.sent.push(data)
           if (ctx.send) return ctx.send(data)
           return { messageId: "1234" }
@@ -256,6 +256,11 @@ test("个人 HTTP 生命周期、验证码、权限、分页、模板与任务",
   assert.equal((await call("/accounts"))[0].uid, uid)
   await call(account, "PATCH", { time: "25:00" }, 400)
   await call(account, "PATCH", { time: "21:00", enabled: true, template: "{{date}}" })
+  const sparkUrl = "https://cdn.douyinpic.com/emoji.png?x-signature=sample-private"
+  const updated = await call(account, "PATCH", { sparkEmojiUrl: sparkUrl })
+  assert.equal(updated.sparkEmojiConfigured, true)
+  assert.doesNotMatch(JSON.stringify(updated), /sample-private/)
+  assert.equal((await call("/templates/preview", "POST", { template: "{{spark_emoji}}" })).text, "[续火花]")
   await call(account + "/check", "POST", {})
   await call(account + "/conversations/sync", "POST", {})
   assert.equal((await call(account + "/conversations?kind=group")).total, 1)
@@ -288,6 +293,7 @@ test("个人 HTTP 生命周期、验证码、权限、分页、模板与任务",
   await call("/images/" + image.id, "GET", undefined, 404)
   await call("/templates", "POST", { name: "cross-user", template: image.marker }, 400)
   await call(account, "GET", undefined, 404)
+  await call(account, "PATCH", { sparkEmojiUrl: "" }, 404)
   await call("/tasks/" + task.id, "GET", undefined, 404)
   await call(account, "DELETE", { confirm: a }, 404)
   await call("/users", "GET", undefined, 404)
@@ -526,6 +532,49 @@ test("失败诊断持久化、反馈编号查询、脱敏、不编造错误码�
 })
 const png =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+test("原生续火花独立发送，缺少或过期素材时保留待重试", async t => {
+  const f = fixture(t)
+  const a = await f.ready()
+  const { s, u } = f
+  const marker = "{{spark_emoji}}"
+  s.account.patch(u, a, { template: "早安" + marker })
+  assert.throws(() => s.account.patch(u, a, { template: marker.repeat(2) }), /最多插入一个/)
+  assert.throws(() => s.account.patch(u, a, { sparkEmojiUrl: "https://douyinpic.com.example/a" }), /HTTPS CDN/)
+  const run = async () => {
+    const { id } = s.runner.start(u, { accountId: a, convIds: [friend] })
+    await s.runner.drain()
+    return s.runner.read(u, id)
+  }
+  const missing = await run()
+  assert.equal(missing.errors[0].reason, "emoji_missing")
+  assert.match(missing.errors[0].detail, /选中执行账号.*填写原生续火花.*重试失败项/)
+  assert.equal(
+    queries["/feedback"](s, { code: missing.feedbackCode }).task.items[0].detail,
+    missing.errors[0].detail,
+  )
+  const expires = Math.floor(f.now / 1000) + 1
+  const base = "https://cdn.douyinpic.com/spark.png?x-signature=sample-private"
+  s.account.patch(u, a, { sparkEmojiUrl: base + "&x-expires=" + expires })
+  f.now += 1100
+  const expired = (await run()).errors[0]
+  assert.equal(expired.reason, "emoji_expired")
+  assert.match(expired.detail, /换一个有效的原生续火花地址/)
+  s.account.patch(u, a, { sparkEmojiUrl: base })
+  assert.doesNotMatch(s.db.one("SELECT secret FROM spark_emojis WHERE accountId=?", a).secret, /sample-private/)
+  f.oldBridge = true
+  const unsupported = (await run()).errors[0]
+  assert.equal(unsupported.reason, "emoji_unsupported")
+  assert.match(unsupported.detail, /#抖音安装依赖/)
+  assert.equal(f.sent.length, 0)
+  f.oldBridge = false
+  const k = s.runner.retry(u, missing.id).id
+  await s.runner.drain()
+  assert.equal(s.runner.read(u, k).success, 1)
+  assert.deepEqual(f.sent.map(r => r.text || r.url), ["早安", base])
+  assert.equal(f.uploads, undefined)
+  s.account.patch(u, a, { sparkEmojiUrl: "" })
+  assert.equal(s.account.list(u)[0].sparkEmojiConfigured, false)
+})
 test("纯图和图文混排，上传去重，拒绝后重试只补未成功的段", async t => {
   const f = fixture(t),
     a = await f.ready(),
