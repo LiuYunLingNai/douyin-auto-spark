@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>抖音续火 · 账号列表</title>
+    <link rel="stylesheet" href="{{_res_path}}common/card.css" />
+  </head>
+  <body>
+    <div id="container">
+      <div class="card-frame">
+        <div class="card-header">
+          <div class="brand-wrap">
+            <div class="brand-seal">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="8.5" r="3.5" />
+                <path d="M5 19.5c.8-3.2 3.5-5 7-5s6.2 1.8 7 5" />
+              </svg>
+            </div>
+            <div>
+              <h1 class="title-main">我的抖音账号</h1>
+              <p class="title-sub">仅私聊可见</p>
+            </div>
+          </div>
+          <div class="header-meta">
+            <div class="header-meta-label">北京时间</div>
+            <div>{{generatedAt}}</div>
+          </div>
+        </div>
+
+        <div class="card-body">
+          {{if accounts && accounts.length > 0}}
+          <div class="stat-row">
+            <div class="stat-tile stat-tile-accent">
+              <div class="stat-label">绑定账号</div>
+              <div class="stat-value">{{totalAccounts}}</div>
+            </div>
+            <div class="stat-tile {{expiredCount > 0 ? 'stat-tile-danger' : 'stat-tile-ok'}}">
+              <div class="stat-label">在线 / 失效</div>
+              <div class="stat-value">
+                <span class="val-ok">{{onlineCount}}</span>
+                <span style="font-size: 16px; color: #9c948b;"> / </span>
+                <span class="{{expiredCount > 0 ? 'val-danger' : 'val-muted'}}">{{expiredCount}}</span>
+              </div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">已勾选会话</div>
+              <div class="stat-value">{{targetSum}}</div>
+            </div>
+          </div>
+
+          <div class="account-list">
+            {{each accounts acc}}
+            <div class="account-item {{acc.login === 'expired' ? 'account-item-expired' : (acc.paused || acc.login !== 'online' ? 'account-item-warn' : '')}}">
+              <div class="account-main">
+                <div class="account-name">{{acc.name}}</div>
+                <div class="account-sub">
+                  已勾选 {{acc.targets}} 个会话 · 定时设定 {{acc.time}}
+                </div>
+              </div>
+              <div class="account-badges">
+                <span class="badge badge-{{acc.loginTone}}">
+                  <span class="dot"></span>{{acc.loginLabel}}
+                </span>
+                <span class="badge badge-{{acc.scheduleTone}}">{{acc.scheduleLabel}}</span>
+              </div>
+            </div>
+            {{/each}}
+          </div>
+
+          {{if expiredCount > 0}}
+          <div class="note-box note-box-warn">
+            有 {{expiredCount}} 个账号掉登录了，私聊发「#抖音修改账号 账号名」重新扫码。
+          </div>
+          {{else}}
+          <div class="note-box">
+            要改勾选名单、文案或定时，私聊发「#抖音修改账号 账号名」。
+          </div>
+          {{/if}}
+
+          {{else}}
+          <div class="empty-box">
+            <div class="empty-icon">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2.6c1.5 2.7 4.4 4.7 5.2 8.1.7 3.1-.9 6.6-3.9 8.1a6.4 6.4 0 0 1-7.4-1.3c-2-2.2-2.2-5.7-.5-8.4.4.9 1.1 1.7 2 2-.2-3.1 1.7-6 4.6-8.5Z" />
+              </svg>
+            </div>
+            <p class="empty-title">还没有绑定抖音账号</p>
+            <p class="empty-desc">私聊发这条指令绑第一个账号：</p>
+            <span class="empty-cmd">#抖音添加账号</span>
+          </div>
+          {{/if}}
+        </div>
+
+        <div class="card-footer">
+          <span>抖音续火 · 账号列表</span>
+          <span>发 #续火 立刻执行全部账号</span>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>抖音续火 · 执行结果</title>
+    <link rel="stylesheet" href="{{_res_path}}common/card.css" />
+  </head>
+  <body>
+    <div id="container">
+      <div class="card-frame">
+        <div class="card-header">
+          <div class="brand-wrap">
+            <div class="brand-seal">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2.6c1.5 2.7 4.4 4.7 5.2 8.1.7 3.1-.9 6.6-3.9 8.1a6.4 6.4 0 0 1-7.4-1.3c-2-2.2-2.2-5.7-.5-8.4.4.9 1.1 1.7 2 2-.2-3.1 1.7-6 4.6-8.5Z" />
+                <path d="M12.2 12.2c.9 1.3 1.5 2.4 1.3 3.8-.2 1.2-1.1 2-2.2 2-1.2 0-2.1-.9-2.1-2.2 0-1.4 1.2-2.4 3-3.6Z" />
+              </svg>
+            </div>
+            <div>
+              <h1 class="title-main">{{headline}}</h1>
+              <p class="title-sub">
+                共 {{summary.total}} 个会话 · 确认率 {{confirmRate}}{{isGroupSummaryOnly ? ' · 群聊仅展示汇总' : ''}}
+              </p>
+            </div>
+          </div>
+
+          <div class="header-gauge-wrap">
+            <svg width="62" height="62" viewBox="0 0 64 64" aria-hidden="true">
+              <circle cx="32" cy="32" r="26" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="6" />
+              <circle
+                cx="32"
+                cy="32"
+                r="26"
+                fill="none"
+                stroke="{{ringColor}}"
+                stroke-width="6"
+                stroke-linecap="round"
+                stroke-dasharray="{{ringCircumference}}"
+                stroke-dashoffset="{{ringOffset}}"
+                transform="rotate(-90 32 32)"
+              />
+              <text x="32" y="36" text-anchor="middle" fill="#fcfaf7" font-size="13.5" font-weight="750">{{confirmPctLabel}}</text>
+            </svg>
+            <div class="header-meta">
+              <div class="header-meta-label">北京时间</div>
+              <div>{{generatedAt}}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-body">
+          <div class="stat-row-5">
+            <div class="stat-tile stat-tile-ok">
+              <div class="stat-label">已获确认</div>
+              <div class="stat-value val-ok">{{summary.success}}</div>
+            </div>
+            <div class="stat-tile {{summary.failed > 0 ? 'stat-tile-danger' : ''}}">
+              <div class="stat-label">发送失败</div>
+              <div class="stat-value {{summary.failed > 0 ? 'val-danger' : 'val-muted'}}">{{summary.failed}}</div>
+            </div>
+            <div class="stat-tile {{summary.unknown > 0 ? 'stat-tile-warn' : ''}}">
+              <div class="stat-label">未确认</div>
+              <div class="stat-value {{summary.unknown > 0 ? 'val-warn' : 'val-muted'}}">{{summary.unknown}}</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">已跳过</div>
+              <div class="stat-value val-muted">{{summary.skipped}}</div>
+            </div>
+            <div class="stat-tile">
+              <div class="stat-label">已取消</div>
+              <div class="stat-value val-muted">{{summary.cancelled}}</div>
+            </div>
+          </div>
+
+          {{if accounts && accounts.length > 0}}
+          <h2 class="section-label">分账号执行明细 ({{accounts.length}})</h2>
+          <div class="result-list">
+            {{each accounts acc}}
+            <div class="result-row">
+              <div class="result-row-top">
+                <span class="result-name">{{acc.name}}</span>
+                <span class="result-progress">完成 {{acc.completed}} / {{acc.total}}</span>
+              </div>
+              <div class="mini-bar-track">
+                <div class="mini-bar-fill" style="width: {{acc.progressPct}}%;"></div>
+              </div>
+              <div class="result-pills">
+                <span class="pill-metric"><strong class="val-ok">确认 {{acc.success}}</strong></span>
+                <span class="pill-metric"><strong class="{{acc.failed > 0 ? 'val-danger' : 'val-muted'}}">失败 {{acc.failed}}</strong></span>
+                <span class="pill-metric"><strong class="{{acc.unknown > 0 ? 'val-warn' : 'val-muted'}}">未确认 {{acc.unknown}}</strong></span>
+                <span class="pill-metric">跳过 {{acc.skipped}}</span>
+                <span class="pill-metric">取消 {{acc.cancelled}}</span>
+              </div>
+            </div>
+            {{/each}}
+          </div>
+          {{/if}}
+
+          {{if errors && errors.length > 0}}
+          <div class="diag-section">
+            <div class="diag-section-head">
+              <h2 class="diag-section-title">异常与失败诊断</h2>
+              <span style="font-size: 11.5px; color: #8c5360;">仅展示上游实际返回的错误码</span>
+            </div>
+            <div class="diag-list">
+              {{each errors err}}
+              <div class="diag-row">
+                <div class="diag-row-top">
+                  <span class="diag-reason">{{err.reasonLabel}}{{err.reasonCode ? ' (' + err.reasonCode + ')' : ''}}</span>
+                  <span class="diag-count">{{err.count}} 条</span>
+                </div>
+                {{if err.codes && err.codes.length > 0}}
+                <div class="diag-codes">
+                  {{each err.codes c}}
+                  <span class="diag-code-pill">{{c.label}} {{c.value}}</span>
+                  {{/each}}
+                </div>
+                {{/if}}
+                {{if err.detail}}
+                <div class="diag-detail">{{err.detail}}</div>
+                {{/if}}
+              </div>
+              {{/each}}
+            </div>
+          </div>
+          {{/if}}
+
+          {{if summary.unknown > 0}}
+          <div class="note-box note-box-warn">
+            有 {{summary.unknown}} 条没收到回执，不确定发没发出去，当天不会重发，自己进抖音看一下。
+          </div>
+          {{else}}
+          <div class="note-box">
+            「已获确认」只代表抖音收到了消息，火花亮没亮看抖音。失败的当天可以在网页里重试。
+          </div>
+          {{/if}}
+
+          {{if feedbackCode}}
+          <div class="feedback-strip">
+            <span>反馈编号：<strong class="feedback-code-val">{{feedbackCode}}</strong></span>
+            <span>插件版本 v{{pluginVersion}} · 反馈问题请附带编号</span>
+          </div>
+          {{/if}}
+        </div>
+
+        <div class="card-footer">
+          <span>抖音续火 v{{pluginVersion}}</span>
+          <span>{{isGroupSummaryOnly ? '群聊仅展示脱敏汇总与错误码' : '私聊展示账号级汇总'}}</span>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

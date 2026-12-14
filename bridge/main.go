@@ -1,225 +1,436 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Contact list format based on LiuYunLingNai/douyin-auto-spark (GPL-3.0).
 package main
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"os"
-	"strings"
-
 	"gobot/internal/engine"
 	"gobot/internal/login"
 	"gobot/internal/qr"
 	"gobot/internal/webapi"
+	"image"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
 )
 
-type request struct {
-	Action, Cookie, DeviceID, UID, Text, ChatID string
-	Data                                        []byte
-	Image                                       engine.ImageAsset
+type object = map[string]any
+type request struct{ Action, UID, Cookie, DeviceID, Code, ConvID, ShortID, Text, ImageID, Data string }
+type chat struct {
+	ID     string `json:"convId"`
+	Short  string `json:"shortId"`
+	Kind   string `json:"kind"`
+	Name   string `json:"name"`
+	Avatar string `json:"avatar"`
+	Last   int64  `json:"lastMessage"`
 }
 
 var input = json.NewDecoder(os.Stdin)
 var output = json.NewEncoder(os.Stdout)
 
-func scan() (*login.LoginResult, error) {
-	return login.QRLogin(login.Hooks{
-		OnQrcode: func(content, png, token string) {
+func scan() object {
+	r, err := login.QRLogin(login.Hooks{
+		OnQrcode: func(content, png, _ string) {
 			if content != "" {
-				if image, err := qr.RenderPNG(content); err == nil {
-					png = base64.StdEncoding.EncodeToString(image)
+				if data, err := qr.RenderPNG(content); err == nil {
+					png = base64.StdEncoding.EncodeToString(data)
 				}
 			}
-			output.Encode(map[string]string{"event": "qr", "png": png})
+			output.Encode(object{"event": "qr", "qr": "data:image/png;base64," + png})
 		},
-		OnScanned: func(string) { output.Encode(map[string]string{"event": "scanned"}) },
+		OnScanned: func(string) { output.Encode(object{"event": "scanned"}) },
 		PromptSmsCode: func(string) string {
-			output.Encode(map[string]string{"event": "sms"})
-			var code string
-			input.Decode(&code)
-			return code
+			output.Encode(object{"event": "verify"})
+			var v request
+			if input.Decode(&v) != nil || v.Action != "verify" {
+				return ""
+			}
+			return v.Code
 		},
 	}, "")
+	if err != nil {
+		return object{"error": "login_failed"}
+	}
+	p := login.ProbeCookie(r.Cookie, r.DeviceID)
+	if !p.Alive || engine.ParseUint(p.UID) == 0 || (r.UID != "" && r.UID != p.UID) {
+		return object{"error": "unverified"}
+	}
+	return object{"uid": p.UID, "nickname": p.Name, "cookie": r.Cookie, "deviceId": r.DeviceID}
 }
-
-type chat struct {
-	ID, Name, Remark, UID string
-	Group, History        bool
-}
-
-func conversations(client *engine.Client, shorts map[string]uint64) ([]chat, error) {
-	const pageSize = 20
-	var rows []engine.Conversation
-	seen := make(map[string]bool)
-	for cursor := 0; cursor < 500; cursor += pageSize {
-		page, err := client.ListConversations(pageSize, cursor)
+func contacts(c *engine.Client, rows map[string]chat) bool {
+	client := &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	query := url.Values{"aid": {"339757"}, "device_platform": {"webapp"}, "version_code": {"21.6.0"}, "version_name": {"1.1.31"}, "device_id": {c.DeviceID}, "channel": {"channel_pc_web"}, "count": {"100"}, "order_by": {"1"}, "need_all_friend": {"1"}, "recommend_type": {"22"}, "only_total": {"0"}, "vcd_count": {"0"}, "hotsoon_has_more": {"0"}}
+	cursor := 0
+	for page := 0; page < 50; page++ {
+		query.Set("cursor", strconv.Itoa(cursor))
+		req, _ := http.NewRequest("GET", "https://imdesktop.douyin.com/aweme/v1/web/familiar/list/?"+query.Encode(), nil)
+		req.Header.Set("Cookie", c.Cookie)
+		req.Header.Set("Referer", "https://imdesktop.douyin.com/")
+		resp, err := client.Do(req)
 		if err != nil {
-			return nil, err
+			return false
+		}
+		var data struct {
+			Status *int `json:"status_code"`
+			More   bool `json:"has_more"`
+			Cursor int  `json:"cursor"`
+			Users  []struct {
+				UID      json.Number `json:"uid"`
+				Nickname string      `json:"nickname"`
+				Remark   string      `json:"remark_name"`
+				Avatar   struct {
+					URLs []string `json:"url_list"`
+				} `json:"avatar_thumb"`
+			} `json:"user_list"`
+		}
+		err = json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&data)
+		resp.Body.Close()
+		if err != nil || resp.StatusCode != 200 || data.Status == nil || *data.Status != 0 || data.Users == nil {
+			return false
+		}
+		for _, u := range data.Users {
+			id := engine.BuildConvID(c.CkUid, u.UID.String())
+			if id == "" {
+				continue
+			}
+			row := rows[id]
+			row.ID = id
+			row.Kind = "friend"
+			row.Name = u.Remark
+			if row.Name == "" {
+				row.Name = u.Nickname
+			}
+			if len(u.Avatar.URLs) > 0 {
+				row.Avatar = u.Avatar.URLs[0]
+			}
+			rows[id] = row
+		}
+		if !data.More {
+			return true
+		}
+		if data.Cursor <= cursor {
+			return false
+		}
+		cursor = data.Cursor
+	}
+	return false
+}
+func list(c *engine.Client) object {
+	rows := map[string]chat{}
+	missing := map[string]string{}
+	partial := false
+	for cursor := 0; cursor < 500; cursor += 20 {
+		page, err := c.ListConversations(20, cursor)
+		if err != nil {
+			partial = true
+			break
 		}
 		before := len(rows)
-		for _, row := range page {
-			if row.ConvID != "" && !seen[row.ConvID] {
-				seen[row.ConvID] = true
-				rows = append(rows, row)
+		for _, v := range page {
+			row := chat{ID: v.ConvID, Short: v.ShortID, Kind: "group", Name: v.Name, Avatar: v.Avatar, Last: v.LastMsgTime}
+			if v.IsGroup {
+				if engine.ParseUint(row.ID) == 0 {
+					continue
+				}
+			} else {
+				parts := strings.Split(v.ConvID, ":")
+				if len(parts) != 4 {
+					continue
+				}
+				peer := parts[3]
+				if peer == c.CkUid {
+					peer = parts[2]
+				}
+				if engine.BuildConvID(c.CkUid, peer) != row.ID {
+					continue
+				}
+				row.Kind = "friend"
+				row.Name = peer
+				for _, m := range v.Members {
+					if m.UID == peer && m.SecUID != "" {
+						missing[m.SecUID] = row.ID
+						break
+					}
+				}
 			}
+			rows[row.ID] = row
 		}
-		if len(page) < pageSize || len(rows) == before {
+		if len(page) < 20 {
+			break
+		}
+		if len(rows) == before || cursor == 480 {
+			partial = true
 			break
 		}
 	}
-	friends, friendErr := webapi.ListFriends(client.Cookie, client.DeviceID)
-	contacts := make(map[string]webapi.Friend)
-	for _, friend := range friends {
-		uid := friend.UID.String()
-		id := engine.BuildConvID(client.CkUid, uid)
-		if id == "" || engine.ParseUint(uid) == 0 {
-			continue
-		}
-		contacts[id] = friend
-		if !seen[id] {
-			seen[id] = true
-			rows = append(rows, engine.Conversation{ConvID: id})
-		}
+	if !contacts(c, rows) {
+		partial = true
 	}
-	chats := []chat{}
+	if partial && len(rows) == 0 {
+		return object{"error": "sync_failed"}
+	}
 	ids := []string{}
-	positions := map[string]int{}
-	for _, row := range rows {
-		item := chat{ID: row.ConvID, Group: row.IsGroup, History: row.LastMsgTime > 0}
-		if row.IsGroup {
-			item.Name = row.Name
-		} else if friend, ok := contacts[row.ConvID]; ok {
-			item.UID = friend.UID.String()
-			item.Name = friend.Nickname
-			item.Remark = friend.Remark
-		} else {
-			parts := strings.Split(row.ConvID, ":")
-			if len(parts) != 4 || parts[0] != "0" || parts[1] != "1" {
-				continue
-			}
-			switch client.CkUid {
-			case parts[2]:
-				item.UID = parts[3]
-			case parts[3]:
-				item.UID = parts[2]
-			default:
-				continue
-			}
-			if item.UID == client.CkUid || engine.ParseUint(item.UID) == 0 {
-				continue
-			}
-			for _, member := range row.Members {
-				if member.UID == item.UID && member.SecUID != "" {
-					ids = append(ids, member.SecUID)
-					positions[member.SecUID] = len(chats)
-					break
-				}
-			}
+	for sec, id := range missing {
+		if name := rows[id].Name; name == "" || engine.ParseUint(name) > 0 || rows[id].Avatar == "" {
+			ids = append(ids, sec)
 		}
-		shorts[row.ConvID] = engine.ParseUint(row.ShortID)
-		chats = append(chats, item)
 	}
 	for len(ids) > 0 {
-		size := min(50, len(ids))
-		users := webapi.FetchUserInfo(client.Cookie, ids[:size], client.DeviceID)
-		for id, user := range users {
-			if pos, ok := positions[id]; ok {
-				chats[pos].Name = user.Nickname
-				chats[pos].Remark = user.Remark
+		n := min(50, len(ids))
+		for sec, u := range webapi.FetchUserInfo(c.Cookie, ids[:n], c.DeviceID) {
+			id, ok := missing[sec]
+			if !ok {
+				continue
 			}
+			row := rows[id]
+			if row.Name == "" || engine.ParseUint(row.Name) > 0 {
+				row.Name = u.Nickname
+			}
+			if u.Avatar != "" {
+				row.Avatar = u.Avatar
+			}
+			rows[id] = row
 		}
-		ids = ids[size:]
+		ids = ids[n:]
 	}
-	if friendErr != nil {
-		if len(chats) == 0 {
-			return nil, friendErr
-		}
-		output.Encode(map[string]string{"event": "warning", "message": "好友列表读取失败，仅展示已有会话"})
+	result := []chat{}
+	for _, row := range rows {
+		result = append(result, row)
 	}
-	return chats, nil
+	return object{"rows": result, "partial": partial}
 }
 
-type session struct {
-	client *engine.Client
-	shorts map[string]uint64
+var (
+	reSensitiveKV = regexp.MustCompile(`(?i)\b(cookie|token|ticket|sessionid|authorization|passport_csrf_token|secret|password|ttwid|odin_tt)\s*[=:]\s*[^\s,;'"&]+`)
+	reLongSecret  = regexp.MustCompile(`[A-Za-z0-9+/=_-]{28,}`)
+	reHTTPStatus  = regexp.MustCompile(`^HTTP\s+(\d{3})\b`)
+	reSendStatus  = regexp.MustCompile(`^发送失败 status=(\d+)\b`)
+)
+
+func sanitizeDiagText(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return ""
+	}
+	s = strings.NewReplacer("\r", " ", "\n", " ", "\t", " ").Replace(s)
+	s = reSensitiveKV.ReplaceAllString(s, "$1=[REDACTED]")
+	s = reLongSecret.ReplaceAllString(s, "[REDACTED]")
+	if strings.Contains(strings.ToLower(s), "http://") || strings.Contains(strings.ToLower(s), "https://") {
+		return ""
+	}
+	runes := []rune(s)
+	if len(runes) > 120 {
+		s = string(runes[:120])
+	}
+	return strings.TrimSpace(s)
 }
 
-func (current *session) handle(req request) (any, error) {
-	switch req.Action {
-	case "login":
-		return scan()
-	case "open":
-		if req.Cookie == "" {
-			return nil, errors.New("缺少 Cookie")
-		}
-		if req.DeviceID == "" {
-			req.DeviceID = login.GenDeviceID()
-		}
-		probe := login.ProbeCookie(req.Cookie, req.DeviceID)
-		if probe.Expired {
-			return nil, errors.New("Cookie 无效，请重新扫码")
-		}
-		if !probe.Alive || engine.ParseUint(probe.UID) == 0 {
-			return nil, errors.New("无法确认登录状态，请检查网络后重试")
-		}
-		if req.UID != "" && req.UID != probe.UID {
-			return nil, errors.New("账号 UID 不符，请重新扫码")
-		}
-		current.client = engine.New(req.Cookie, probe.UID, req.DeviceID)
-		current.shorts = map[string]uint64{}
-		return map[string]string{"uid": probe.UID, "deviceId": req.DeviceID}, nil
+func jsonCodeString(v json.Number) string {
+	s := strings.TrimSpace(v.String())
+	if s == "" || s == "0" {
+		return ""
 	}
-	if current.client == nil {
-		return nil, errors.New("请先登录")
+	if _, err := strconv.ParseInt(s, 10, 64); err == nil {
+		return s
 	}
-	switch req.Action {
-	case "list":
-		return conversations(current.client, current.shorts)
-	case "upload":
-		return current.client.UploadImage(req.Data)
-	case "text", "image":
-		short, ok := current.shorts[req.ChatID]
-		if !ok {
-			return nil, errors.New("未找到该会话")
-		}
-		if req.Action == "text" {
-			return receipt(current.client.SendTextEx(req.ChatID, short, req.Text))
-		}
-		return receipt(current.client.SendImageResult(req.ChatID, short, req.Image))
+	if _, err := strconv.ParseUint(s, 10, 64); err == nil {
+		return s
 	}
-	return nil, errors.New("未知操作")
+	return ""
 }
 
-func receipt(result engine.SendResult, err error) (any, error) {
+func diagObject(errKind string, httpStatus int, bizCode, checkCode, detail string) object {
+	out := object{"error": errKind}
+	if httpStatus >= 100 && httpStatus <= 599 {
+		out["httpStatus"] = httpStatus
+	}
+	if bizCode != "" {
+		out["bizCode"] = bizCode
+	}
+	if checkCode != "" {
+		out["checkCode"] = checkCode
+	}
+	if detail = sanitizeDiagText(detail); detail != "" {
+		out["detail"] = detail
+	}
+	return out
+}
+
+func receipt(r engine.SendResult, err error) object {
+	httpStatus := r.HTTPStatus
+	bizCode := ""
+	if r.EnvelopeStatus != 0 {
+		bizCode = strconv.FormatUint(r.EnvelopeStatus, 10)
+	}
+	checkCode := ""
+	if r.Check != 0 {
+		checkCode = strconv.FormatUint(r.Check, 10)
+	}
+
 	if err != nil {
-		return nil, err
+		msg := err.Error()
+		if m := reSendStatus.FindStringSubmatch(msg); len(m) == 2 {
+			if bizCode == "" && m[1] != "0" {
+				bizCode = m[1]
+			}
+			return diagObject("rejected", httpStatus, bizCode, checkCode, "envelope_rejected")
+		}
+		if m := reHTTPStatus.FindStringSubmatch(msg); len(m) == 2 {
+			if httpStatus == 0 {
+				if n, convErr := strconv.Atoi(m[1]); convErr == nil {
+					httpStatus = n
+				}
+			}
+			return diagObject("unknown", httpStatus, bizCode, checkCode, "http_status_"+strconv.Itoa(httpStatus))
+		}
+		lower := strings.ToLower(msg)
+		detail := "transport_error"
+		if strings.Contains(lower, "timeout") || strings.Contains(lower, "deadline exceeded") {
+			detail = "request_timeout"
+		} else if strings.Contains(lower, "eof") || strings.Contains(lower, "reset") || strings.Contains(lower, "refused") {
+			detail = "connection_interrupted"
+		}
+		return diagObject("unknown", httpStatus, bizCode, checkCode, detail)
 	}
+
 	var review struct {
-		Code uint64 `json:"status_code"`
+		StatusCode   json.Number `json:"status_code"`
+		CheckCode    json.Number `json:"check_code"`
+		StatusMsg    string      `json:"status_msg"`
+		CheckMessage string      `json:"check_message"`
+		Message      string      `json:"message"`
 	}
-	if json.Unmarshal([]byte(result.CheckMessage), &review) == nil && review.Code != 0 {
-		result.CheckCode = review.Code
+	if strings.TrimSpace(r.Review) != "" {
+		dec := json.NewDecoder(strings.NewReader(r.Review))
+		dec.UseNumber()
+		_ = dec.Decode(&review)
 	}
-	return map[string]any{"status": result.Status, "checkCode": result.CheckCode, "messageId": result.ServerMsgID}, nil
+
+	if r.Status != 0 {
+		bizCode = strconv.FormatUint(r.Status, 10)
+	} else if rc := jsonCodeString(review.StatusCode); rc != "" {
+		bizCode = rc
+	}
+	if checkCode == "" {
+		if cc := jsonCodeString(review.CheckCode); cc != "" {
+			checkCode = cc
+		}
+	}
+
+	reviewText := review.StatusMsg
+	if reviewText == "" {
+		reviewText = review.CheckMessage
+	}
+	if reviewText == "" {
+		reviewText = review.Message
+	}
+
+	if r.Status != 0 || jsonCodeString(review.StatusCode) != "" {
+		detail := reviewText
+		if detail == "" {
+			detail = "upstream_rejected"
+		}
+		return diagObject("rejected", httpStatus, bizCode, checkCode, detail)
+	}
+	// A check flag without a rejection status is ambiguous. Never retry it automatically.
+	if r.Check != 0 {
+		detail := reviewText
+		if detail == "" {
+			detail = "review_check_unconfirmed"
+		}
+		return diagObject("unknown", httpStatus, bizCode, checkCode, detail)
+	}
+	if engine.ParseUint(r.ServerMsgID) == 0 {
+		return diagObject("unknown", httpStatus, bizCode, checkCode, "missing_server_msg_id")
+	}
+	return object{"messageId": r.ServerMsgID}
+}
+
+// The upload receipt stays in this account's worker. No asset keys go back to the WebUI.
+func upload(c *engine.Client, assets map[string]engine.ImageAsset, q request) object {
+	const maxBytes = 5 << 20
+	if q.ImageID == "" || len(q.Data) > base64.StdEncoding.EncodedLen(maxBytes) {
+		return object{"error": "invalid_image"}
+	}
+	data, err := base64.StdEncoding.DecodeString(q.Data)
+	if err != nil || len(data) > maxBytes {
+		return object{"error": "invalid_image"}
+	}
+	info, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil || info.Width <= 0 || info.Height <= 0 || info.Width > 25000000/info.Height {
+		return object{"error": "invalid_image"}
+	}
+	if _, _, err = image.Decode(bytes.NewReader(data)); err != nil {
+		return object{"error": "invalid_image"}
+	}
+	asset, err := c.UploadImage(data)
+	if err != nil {
+		var d *engine.UploadError
+		if errors.As(err, &d) {
+			return diagObject("upload_failed", d.HTTPStatus, d.BizCode, d.CheckCode, d.Stage+":"+d.Kind)
+		}
+		return object{"error": "upload_failed"}
+	}
+	if asset.Oid == "" || asset.Skey == "" {
+		return diagObject("upload_failed", 0, "", "", "commit:missing")
+	}
+	assets[q.ImageID] = asset
+	return object{"uploaded": true}
 }
 
 func main() {
-	current := session{}
+	var c *engine.Client
+	assets := make(map[string]engine.ImageAsset)
 	for {
-		var req request
-		if input.Decode(&req) != nil {
+		var q request
+		if input.Decode(&q) != nil {
 			return
 		}
-		result, err := current.handle(req)
-		if err != nil {
-			message, _, _ := strings.Cut(err.Error(), ":")
-			if req.Action == "login" && strings.Contains(message, "http") {
-				message = "扫码登录网络异常"
+		var result object
+		switch {
+		case q.Action == "version":
+			result = object{"version": "2.0.0", "revision": "b252442", "images": true, "uploadDiagnostics": true, "encryptedImageUpload": true}
+		case q.Action == "login":
+			result = scan()
+		case q.Action == "open":
+			c = nil
+			clear(assets)
+			p := login.ProbeCookie(q.Cookie, q.DeviceID)
+			if p.Expired {
+				result = object{"error": "expired"}
+			} else if !p.Alive || p.UID != q.UID || engine.ParseUint(p.UID) == 0 {
+				result = object{"error": "unverified"}
+			} else {
+				c = engine.New(q.Cookie, p.UID, q.DeviceID)
+				result = object{"nickname": p.Name, "images": true}
 			}
-			output.Encode(map[string]string{"error": fmt.Sprintf("%s 操作失败，%s", req.Action, message)})
-		} else {
-			output.Encode(map[string]any{"result": result})
+		case c == nil:
+			result = object{"error": "closed"}
+		case q.Action == "list":
+			result = list(c)
+		case q.Action == "text" && q.Text != "" && q.ConvID != "":
+			result = receipt(c.SendTextEx(q.ConvID, engine.ParseUint(q.ShortID), q.Text))
+		case q.Action == "upload":
+			result = upload(c, assets, q)
+		case q.Action == "image" && q.ConvID != "":
+			if asset, ok := assets[q.ImageID]; ok {
+				result = receipt(c.SendImageResult(q.ConvID, engine.ParseUint(q.ShortID), asset))
+			} else {
+				result = object{"error": "invalid_image"}
+			}
+		default:
+			result = object{"error": "invalid"}
+		}
+		if output.Encode(result) != nil {
+			return
 		}
 	}
 }

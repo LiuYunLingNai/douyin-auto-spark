@@ -1,0 +1,32 @@
+export type Page<T> = {page:number, size:number, total:number, items:T[]}
+export type GuobaReply<T> = {ok:boolean,code:number,message:string,result:T|null}
+export type AdminUser = User & {accounts:number, targets:number, abnormal:number, success:number}
+export type AdminAccount = Omit<Account,'targets'|'template'|'enabled'|'paused'> & {
+  owner:string, qq:string, userId:string, disabled:number, enabled:number, paused:number,
+  friends:number, groups:number, lastRun:number|null
+}
+export type Queue = {active:number, waiting:number, limit:number}
+export type Overview = Dashboard & {users:{total:number,enabled:number,disabled:number},queue:Queue}
+export type Audit = {id:number, created:number, actor:'guoba',action:string,userId:string|null,accountId:string|null,ok:number}
+export type AdminAction = 'enableUser'|'disableUser'|'deleteUser'|'pauseAccount'|'resumeAccount'|'unbindAccount'
+export type AdminRequest = {action:AdminAction,args:[{userId:string,accountId?:string,confirm:string}]}
+export type Diagnostics = {version:string,bridge:{installed:boolean,build:string|null},db:{bytes:number,connected:boolean},queue:Queue,schedule:{enabled:boolean,time:string},web:{listening:boolean,port:number,deployed:boolean},quotes:number,templateValid:boolean}
+export type DiagError = {reason:string,httpStatus:number|null,bizCode:string,checkCode:string,detail:string,count:number}
+export type FeedbackLookup = {
+  query:string,
+  version:string,
+  task:null|{
+    taskId:string,feedbackCode:string,day:string,source:'scheduled'|'manual'|'retry',status:'running'|'finished'|'interrupted',created:number,finished:number|null,
+    user:{id:string,adapter:string,bot:string,qq:string,nickname:string,disabled:number}|null,
+    summary:Dashboard['sent'] & {total:number,completed:number},
+    accounts:Array<{accountId:string,name:string,uid:string,login:Account['login'],total:number,completed:number} & Dashboard['sent']>,
+    errors:DiagError[],
+    items:Array<{accountId:string,accountName:string,kind:'friend'|'group',status:'failed'|'unknown'|'cancelled',reason:string,httpStatus:number|null,bizCode:string,checkCode:string,detail:string,updated:number}>
+  },
+  recent:Array<{taskId:string,feedbackCode:string,day:string,source:string,status:string,created:number,finished:number|null,qq:string,owner:string,total:number,success:number,failed:number,unknown:number,skipped:number,cancelled:number}>
+}
+export type Views = {
+ 'help':{commands:string[]},
+ 'account-list':{accounts:Array<Pick<Account,'name'|'targets'|'enabled'|'paused'|'login'|'time'>>},
+ 'spark-result':{summary:Dashboard['sent'] & {total:number},feedbackCode?:string,version?:string,errors?:DiagError[],accounts?:Task['accounts']}
+}

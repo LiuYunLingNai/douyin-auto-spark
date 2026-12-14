@@ -1,0 +1,2051 @@
+openapi: 3.1.0
+info:
+  title: douyin-auto-spark 个人 API
+  version: 2.0.0
+servers:
+  - url: /api/v1
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    Session:
+      type: object
+      properties:
+        token:
+          type: string
+        accountId:
+          type:
+            - string
+            - "null"
+        expires:
+          type: integer
+      required:
+        - token
+        - accountId
+        - expires
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+        adapter:
+          type: string
+        bot:
+          type: string
+        qq:
+          type: string
+        nickname:
+          type: string
+        disabled:
+          type: integer
+        created:
+          type: integer
+        lastSeen:
+          type: integer
+      required:
+        - id
+        - adapter
+        - bot
+        - qq
+        - nickname
+        - disabled
+        - created
+        - lastSeen
+    Saved:
+      type: object
+      properties:
+        saved:
+          type: boolean
+      required:
+        - saved
+    Dashboard:
+      type: object
+      properties:
+        day:
+          type: string
+        targets:
+          type: object
+          properties:
+            total:
+              type: integer
+            friends:
+              type: integer
+            groups:
+              type: integer
+          required:
+            - total
+            - friends
+            - groups
+        accounts:
+          type: object
+          properties:
+            total:
+              type: integer
+            online:
+              type: integer
+            expired:
+              type: integer
+          required:
+            - total
+            - online
+            - expired
+        sent:
+          type: object
+          properties:
+            success:
+              type: integer
+            failed:
+              type: integer
+            skipped:
+              type: integer
+            unknown:
+              type: integer
+            cancelled:
+              type: integer
+          required:
+            - success
+            - failed
+            - skipped
+            - unknown
+            - cancelled
+        lastScheduled:
+          type:
+            - integer
+            - "null"
+        nextScheduled:
+          type:
+            - integer
+            - "null"
+      required:
+        - day
+        - targets
+        - accounts
+        - sent
+        - lastScheduled
+        - nextScheduled
+    Account:
+      type: object
+      properties:
+        id:
+          type: string
+        uid:
+          type: string
+        name:
+          type: string
+        nickname:
+          type: string
+        enabled:
+          type: boolean
+        paused:
+          type: boolean
+        login:
+          type: string
+          enum:
+            - online
+            - expired
+            - unknown
+        time:
+          type: string
+        template:
+          type: string
+        created:
+          type: integer
+        error:
+          type: string
+        targets:
+          type: integer
+      required:
+        - id
+        - uid
+        - name
+        - nickname
+        - enabled
+        - paused
+        - login
+        - time
+        - template
+        - created
+        - error
+        - targets
+    Checked:
+      type: object
+      properties:
+        login:
+          type: string
+          enum:
+            - online
+            - expired
+            - unknown
+      required:
+        - login
+    Job:
+      type: object
+      properties:
+        id:
+          type: string
+      required:
+        - id
+    Login:
+      type: object
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum:
+            - queued
+            - starting
+            - qr
+            - scanned
+            - verify
+            - verifying
+            - success
+            - failed
+        qr:
+          type: string
+        message:
+          type: string
+        accountId:
+          type:
+            - string
+            - "null"
+        expires:
+          type: integer
+      required:
+        - id
+        - status
+        - accountId
+        - expires
+    Cancelled:
+      type: object
+      properties:
+        cancelled:
+          type: boolean
+      required:
+        - cancelled
+    Conversation:
+      type: object
+      properties:
+        convId:
+          type: string
+        kind:
+          type: string
+          enum:
+            - friend
+            - group
+        name:
+          type: string
+        avatar:
+          type: string
+        lastMessage:
+          type: integer
+        selected:
+          type: boolean
+        remark:
+          type: string
+        template:
+          type: string
+        today:
+          anyOf:
+            - type: string
+              enum:
+                - queued
+                - sending
+                - success
+                - failed
+                - skipped
+                - unknown
+                - cancelled
+            - type: "null"
+      required:
+        - convId
+        - kind
+        - name
+        - avatar
+        - lastMessage
+        - selected
+        - remark
+        - template
+        - today
+    Conversations:
+      type: object
+      properties:
+        page:
+          type: integer
+        size:
+          type: integer
+        total:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Conversation"
+      required:
+        - page
+        - size
+        - total
+        - items
+    Sync:
+      type: object
+      properties:
+        count:
+          type: integer
+        partial:
+          type: boolean
+      required:
+        - count
+        - partial
+    Targets:
+      type: object
+      properties:
+        count:
+          type: integer
+      required:
+        - count
+    Template:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        template:
+          type: string
+      required:
+        - id
+        - name
+        - template
+    Variables:
+      type: object
+      properties:
+        account:
+          type: string
+        friend:
+          type: string
+        date:
+          type: string
+        weekday:
+          type: string
+        time:
+          type: string
+        yiyan:
+          type: string
+        from:
+          type: string
+      required:
+        - account
+        - friend
+        - date
+        - weekday
+        - time
+        - yiyan
+        - from
+    Preview:
+      type: object
+      properties:
+        text:
+          type: string
+        parts:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+                enum:
+                  - text
+                  - image
+              value:
+                type: string
+            required:
+              - type
+              - value
+      required:
+        - text
+        - parts
+    ImageItem:
+      type: object
+      properties:
+        id:
+          type: string
+        mime:
+          type: string
+        bytes:
+          type: integer
+        created:
+          type: integer
+      required:
+        - id
+        - mime
+        - bytes
+        - created
+    ImageUpload:
+      type: object
+      properties:
+        id:
+          type: string
+        marker:
+          type: string
+      required:
+        - id
+        - marker
+    ImageData:
+      type: object
+      properties:
+        dataUrl:
+          type: string
+      required:
+        - dataUrl
+    Quote:
+      type: object
+      properties:
+        yiyan:
+          type: string
+        from:
+          type: string
+      required:
+        - yiyan
+        - from
+    Task:
+      type: object
+      properties:
+        id:
+          type: string
+        feedbackCode:
+          type: string
+        version:
+          type: string
+        day:
+          type: string
+        source:
+          type: string
+          enum:
+            - scheduled
+            - manual
+            - retry
+        status:
+          type: string
+          enum:
+            - running
+            - finished
+            - interrupted
+        created:
+          type: integer
+        finished:
+          type:
+            - integer
+            - "null"
+        success:
+          type: integer
+        failed:
+          type: integer
+        skipped:
+          type: integer
+        unknown:
+          type: integer
+        cancelled:
+          type: integer
+        total:
+          type: integer
+        completed:
+          type: integer
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              reason:
+                type: string
+              httpStatus:
+                type:
+                  - integer
+                  - "null"
+              bizCode:
+                type: string
+              checkCode:
+                type: string
+              detail:
+                type: string
+              count:
+                type: integer
+            required:
+              - reason
+              - httpStatus
+              - bizCode
+              - checkCode
+              - detail
+              - count
+        accounts:
+          type: array
+          items:
+            type: object
+            properties:
+              accountId:
+                type: string
+              name:
+                type: string
+              success:
+                type: integer
+              failed:
+                type: integer
+              skipped:
+                type: integer
+              unknown:
+                type: integer
+              cancelled:
+                type: integer
+              total:
+                type: integer
+              completed:
+                type: integer
+            required:
+              - accountId
+              - name
+              - success
+              - failed
+              - skipped
+              - unknown
+              - cancelled
+              - total
+              - completed
+      required:
+        - id
+        - feedbackCode
+        - version
+        - day
+        - source
+        - status
+        - created
+        - finished
+        - success
+        - failed
+        - skipped
+        - unknown
+        - cancelled
+        - total
+        - completed
+        - errors
+        - accounts
+    Results:
+      type: object
+      properties:
+        page:
+          type: integer
+        size:
+          type: integer
+        total:
+          type: integer
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              accountId:
+                type: string
+              convId:
+                type: string
+              name:
+                type: string
+              kind:
+                type: string
+                enum:
+                  - friend
+                  - group
+              status:
+                type: string
+                enum:
+                  - queued
+                  - sending
+                  - success
+                  - failed
+                  - skipped
+                  - unknown
+                  - cancelled
+              reason:
+                type: string
+              httpStatus:
+                type:
+                  - integer
+                  - "null"
+              bizCode:
+                type: string
+              checkCode:
+                type: string
+              detail:
+                type: string
+              updated:
+                type: integer
+            required:
+              - accountId
+              - convId
+              - name
+              - kind
+              - status
+              - reason
+              - httpStatus
+              - bizCode
+              - checkCode
+              - detail
+              - updated
+      required:
+        - page
+        - size
+        - total
+        - items
+    History:
+      type: object
+      properties:
+        page:
+          type: integer
+        size:
+          type: integer
+        total:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Task"
+      required:
+        - page
+        - size
+        - total
+        - items
+    Trend:
+      type: object
+      properties:
+        day:
+          type: string
+        success:
+          type: integer
+        failed:
+          type: integer
+        skipped:
+          type: integer
+        unknown:
+          type: integer
+        cancelled:
+          type: integer
+        friends:
+          type: integer
+        groups:
+          type: integer
+        manual:
+          type: integer
+        scheduled:
+          type: integer
+        avgMs:
+          type: integer
+        active:
+          type: integer
+        newAccounts:
+          type: integer
+        newUsers:
+          type: integer
+        successRate:
+          type:
+            - number
+            - "null"
+      required:
+        - day
+        - success
+        - failed
+        - skipped
+        - unknown
+        - cancelled
+        - friends
+        - groups
+        - manual
+        - scheduled
+        - avgMs
+        - active
+        - newAccounts
+        - newUsers
+        - successRate
+    Error:
+      type: object
+      properties:
+        code:
+          type: integer
+        message:
+          type: string
+        data:
+          type: "null"
+      required:
+        - code
+        - message
+        - data
+security:
+  - bearer: []
+paths:
+  /images:
+    post:
+      summary: 上传本人图片，传纯 Base64
+      parameters: []
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/ImageUpload"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                base64:
+                  type: string
+              required:
+                - base64
+              additionalProperties: false
+    get:
+      summary: 本人图片列表
+      parameters: []
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ImageItem"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /images/import:
+    post:
+      summary: 从公开 HTTPS 直链导入本人图片
+      parameters: []
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/ImageUpload"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                url:
+                  type: string
+              required:
+                - url
+              additionalProperties: false
+  /images/{id}:
+    get:
+      summary: 预览本人图片
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/ImageData"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      summary: 删除未使用的图片
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Saved"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /auth/exchange:
+    post:
+      summary: 兑换私聊链接
+      parameters: []
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Session"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ticket:
+                  type: string
+              required:
+                - ticket
+              additionalProperties: false
+  /auth/me:
+    get:
+      summary: 当前身份
+      parameters: []
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/User"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /auth/logout:
+    post:
+      summary: 退出并关闭本会话扫码
+      parameters: []
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Saved"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /dashboard:
+    get:
+      summary: 本人今日统计
+      parameters: []
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Dashboard"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /accounts:
+    get:
+      summary: 账号列表
+      parameters: []
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Account"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /accounts/{id}:
+    get:
+      summary: 账号详情
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Account"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      summary: 修改账号
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Account"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                time:
+                  type: string
+                  pattern: ^([01]\d|2[0-3]):[0-5]\d$
+                enabled:
+                  type: boolean
+                template:
+                  type: string
+              required: []
+              additionalProperties: false
+    delete:
+      summary: 解绑本人账号，confirm 填账号 ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Saved"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                confirm:
+                  type: string
+              required:
+                - confirm
+              additionalProperties: false
+  /accounts/{id}/check:
+    post:
+      summary: 检查登录
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Checked"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /login:
+    post:
+      summary: 新绑定传 name，重登传 accountId
+      parameters: []
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Job"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                accountId:
+                  type: string
+              required: []
+              additionalProperties: false
+              oneOf:
+                - required:
+                    - accountId
+                - required:
+                    - name
+  /login/{id}:
+    get:
+      summary: 扫码进度
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Login"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      summary: 取消登录
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Cancelled"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /login/{id}/verify:
+    post:
+      summary: 提交二次验证
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Login"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                  pattern: ^\d{4,10}$
+              required:
+                - code
+              additionalProperties: false
+  /accounts/{id}/conversations:
+    get:
+      summary: 缓存会话
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 20
+        - name: kind
+          in: query
+          schema:
+            type: string
+            enum:
+              - friend
+              - group
+        - name: selected
+          in: query
+          schema:
+            type: boolean
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Conversations"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /accounts/{id}/conversations/sync:
+    post:
+      summary: 同步会话，partial 表示列表不完整
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Sync"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /accounts/{id}/conversations/{cid}:
+    patch:
+      summary: 设置会话
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: cid
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Saved"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                remark:
+                  type: string
+                selected:
+                  type: boolean
+                template:
+                  type: string
+              required: []
+              additionalProperties: false
+  /accounts/{id}/targets:
+    put:
+      summary: 全量覆盖已选会话 ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Targets"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                convIds:
+                  type: array
+                  items:
+                    type: string
+              required:
+                - convIds
+              additionalProperties: false
+  /templates:
+    get:
+      summary: 个人模板列表
+      parameters: []
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Template"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      summary: 新建模板
+      parameters: []
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Template"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                template:
+                  type: string
+              required:
+                - name
+                - template
+              additionalProperties: false
+  /templates/{id}:
+    patch:
+      summary: 修改模板
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Template"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                template:
+                  type: string
+              required: []
+              additionalProperties: false
+    delete:
+      summary: 删除模板
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Saved"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /templates/variables:
+    get:
+      summary: 模板变量
+      parameters: []
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Variables"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /templates/preview:
+    post:
+      summary: 文本预览
+      parameters: []
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Preview"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                template:
+                  type: string
+                friend:
+                  type: string
+                account:
+                  type: string
+              required:
+                - template
+              additionalProperties: false
+  /yiyan:
+    get:
+      summary: 随机一言
+      parameters: []
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Quote"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /spark/run:
+    post:
+      summary: 执行续火，空对象表示本人全部账号
+      parameters: []
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Job"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                accountId:
+                  type: string
+                convIds:
+                  type: array
+                  items:
+                    type: string
+              required: []
+              additionalProperties: false
+              dependentRequired:
+                convIds:
+                  - accountId
+  /tasks/{id}:
+    get:
+      summary: 任务进度
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Task"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /tasks/{id}/results:
+    get:
+      summary: 会话执行明细
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 20
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - queued
+              - sending
+              - success
+              - failed
+              - skipped
+              - unknown
+              - cancelled
+        - name: accountId
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Results"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /tasks/{id}/retry:
+    post:
+      summary: 重试今日明确失败的已选会话
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/Job"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /history:
+    get:
+      summary: 任务历史
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 20
+        - name: day
+          in: query
+          schema:
+            type: string
+        - name: source
+          in: query
+          schema:
+            type: string
+            enum:
+              - scheduled
+              - manual
+              - retry
+        - name: accountId
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - queued
+              - sending
+              - success
+              - failed
+              - skipped
+              - unknown
+              - cancelled
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/History"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /statistics:
+    get:
+      summary: 本人趋势
+      parameters:
+        - name: days
+          in: query
+          schema:
+            type: integer
+            enum:
+              - 7
+              - 30
+      responses:
+        "200":
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code:
+                    const: 0
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Trend"
+                required:
+                  - code
+                  - message
+                  - data
+        default:
+          description: 失败，code 为 HTTP 状态码
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"

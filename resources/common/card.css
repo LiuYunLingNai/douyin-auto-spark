@@ -1,0 +1,637 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: #efeae0;
+  color: #171514;
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+#container {
+  width: 740px;
+  padding: 26px;
+  background: radial-gradient(560px 260px at 88% 6%, rgba(229, 73, 36, 0.14), transparent 64%),
+    radial-gradient(420px 240px at 10% 94%, rgba(245, 158, 11, 0.1), transparent 60%),
+    linear-gradient(160deg, #f6f2ea 0%, #ebe4d8 100%);
+}
+
+.card-frame {
+  background: #ffffff;
+  border: 1px solid rgba(27, 25, 23, 0.08);
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 18px 42px -14px rgba(28, 20, 14, 0.2), 0 2px 6px rgba(28, 20, 14, 0.06);
+}
+
+/* Signature Obsidian-Ember Header Banner */
+.card-header {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 26px 28px 24px;
+  background: linear-gradient(135deg, #1b1716 0%, #2a201c 56%, #4a2317 100%);
+  color: #fcfaf7;
+}
+
+.card-header::after {
+  content: "";
+  position: absolute;
+  right: -52px;
+  top: -58px;
+  width: 210px;
+  height: 210px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(242, 90, 52, 0.34) 0%, transparent 66%);
+  pointer-events: none;
+}
+
+.brand-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  min-width: 0;
+}
+
+.brand-seal {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #f25e2e 0%, #d43817 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 6px 18px rgba(229, 73, 36, 0.42);
+}
+
+.title-main {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.24;
+  color: #fcfaf7;
+}
+
+.title-sub {
+  margin: 5px 0 0;
+  font-size: 13px;
+  color: rgba(252, 250, 247, 0.75);
+}
+
+.header-meta {
+  position: relative;
+  text-align: right;
+  font-size: 12px;
+  color: rgba(252, 250, 247, 0.85);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  padding: 7px 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.header-meta-label {
+  font-size: 10.5px;
+  color: rgba(252, 250, 247, 0.62);
+  margin-bottom: 1px;
+}
+
+.header-gauge-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.card-body {
+  padding: 24px 28px 26px;
+}
+
+.card-footer {
+  padding: 14px 28px;
+  background: #f9f6f1;
+  border-top: 1px solid #ede6dc;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: #756d64;
+}
+
+/* Badges */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.badge-ok {
+  background: #e6f6ec;
+  color: #15803d;
+}
+
+.badge-warn {
+  background: #fef3dc;
+  color: #b45309;
+}
+
+.badge-danger {
+  background: #ffe8ee;
+  color: #be123c;
+}
+
+.badge-info {
+  background: #e8f1ff;
+  color: #1d4ed8;
+}
+
+.badge-muted {
+  background: #efebe4;
+  color: #57524b;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Summary Grids */
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.stat-row-5 {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+  margin-bottom: 22px;
+}
+
+.stat-tile {
+  position: relative;
+  overflow: hidden;
+  background: #faf7f2;
+  border: 1px solid #ebe3d8;
+  border-radius: 13px;
+  padding: 14px 15px 13px;
+}
+
+.stat-tile::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 3px;
+  background: #ded6ca;
+}
+
+.stat-tile-ok::before {
+  background: #16a34a;
+}
+
+.stat-tile-danger::before {
+  background: #e11d48;
+}
+
+.stat-tile-warn::before {
+  background: #d97706;
+}
+
+.stat-tile-accent::before {
+  background: #e54924;
+}
+
+.stat-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #746c63;
+}
+
+.stat-value {
+  margin-top: 6px;
+  font-size: 27px;
+  font-weight: 750;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: #171514;
+}
+
+.val-ok {
+  color: #15803d;
+}
+
+.val-danger {
+  color: #be123c;
+}
+
+.val-warn {
+  color: #b45309;
+}
+
+.val-muted {
+  color: #57524b;
+}
+
+/* Command List (Help) */
+.cmd-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.cmd-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #faf8f4;
+  border: 1px solid #ece4d9;
+}
+
+.cmd-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cmd-index {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: #fdebe5;
+  color: #c83817;
+  font-size: 11.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.cmd-code {
+  font-family: ui-monospace, "Cascadia Code", "SFMono-Regular", Consolas, "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", monospace;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #171514;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.cmd-hint {
+  font-size: 12.5px;
+  color: #635c54;
+  text-align: right;
+  flex-shrink: 1;
+}
+
+/* Account List */
+.account-list {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.account-item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 15px 17px 15px 20px;
+  border-radius: 13px;
+  background: #faf8f4;
+  border: 1px solid #ebe3d8;
+  overflow: hidden;
+}
+
+.account-item::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: #16a34a;
+}
+
+.account-item-warn::before {
+  background: #d97706;
+}
+
+.account-item-expired {
+  background: #fff6f8;
+  border-color: #f4cad4;
+}
+
+.account-item-expired::before {
+  background: #e11d48;
+}
+
+.account-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.account-name {
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #171514;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.38;
+}
+
+.account-sub {
+  margin-top: 5px;
+  font-size: 12.5px;
+  color: #696259;
+  font-variant-numeric: tabular-nums;
+}
+
+.account-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+  max-width: 245px;
+}
+
+/* Spark Result Account Cards */
+.section-label {
+  margin: 0 0 11px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #3f3a35;
+}
+
+.result-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.result-row {
+  padding: 14px 16px;
+  border-radius: 13px;
+  background: #faf8f4;
+  border: 1px solid #ebe3d8;
+}
+
+.result-row-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.result-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: #171514;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.result-progress {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #6b635a;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mini-bar-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: #e8e0d4;
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+
+.mini-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e54924 0%, #f59e0b 100%);
+}
+
+.result-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pill-metric {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid #e6ded3;
+  color: #46403a;
+}
+
+/* Notes & Empty State */
+.note-box {
+  margin-top: 18px;
+  padding: 12px 15px;
+  border-radius: 11px;
+  background: #faf7f2;
+  border: 1px solid #e8e0d4;
+  font-size: 12.5px;
+  line-height: 1.58;
+  color: #5b544d;
+}
+
+.note-box-warn {
+  background: #fff9eb;
+  border-color: #f1d498;
+  color: #7d470c;
+}
+
+/* Diagnostics Section on Spark Result Card */
+.diag-section {
+  margin-top: 18px;
+  padding: 15px 17px;
+  border-radius: 13px;
+  background: #fff8f8;
+  border: 1px solid #f2cfd6;
+}
+
+.diag-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.diag-section-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 750;
+  color: #9f1239;
+}
+
+.diag-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.diag-row {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: #ffffff;
+  border: 1px solid #f3dce1;
+}
+
+.diag-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.diag-reason {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #171514;
+}
+
+.diag-count {
+  font-size: 12px;
+  font-weight: 650;
+  color: #9f1239;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diag-codes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.diag-code-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #faf5f0;
+  border: 1px solid #e7dcd0;
+  font-family: ui-monospace, "Cascadia Code", Consolas, "PingFang SC", "Microsoft YaHei UI", monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #3f3933;
+}
+
+.diag-detail {
+  margin-top: 5px;
+  font-size: 12px;
+  color: #6b5d57;
+  overflow-wrap: anywhere;
+}
+
+.feedback-strip {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #f7f3ec;
+  border: 1px solid #e6ddd0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  color: #5c554d;
+}
+
+.feedback-code-val {
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 13px;
+  font-weight: 800;
+  color: #171514;
+  letter-spacing: 0.03em;
+}
+
+.empty-box {
+  padding: 38px 22px;
+  text-align: center;
+  border-radius: 14px;
+  border: 1.5px dashed #d5cabd;
+  background: #faf7f2;
+}
+
+.empty-icon {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 14px;
+  border-radius: 16px;
+  background: #fdece6;
+  color: #d63c1a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.empty-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: #171514;
+}
+
+.empty-desc {
+  margin: 8px 0 0;
+  font-size: 13.5px;
+  color: #635c54;
+}
+
+.empty-cmd {
+  display: inline-block;
+  margin-top: 14px;
+  padding: 8px 18px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #ef572c 0%, #d63c1a 100%);
+  color: #ffffff;
+  font-family: ui-monospace, "Cascadia Code", Consolas, "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", monospace;
+  font-size: 14.5px;
+  font-weight: 700;
+  box-shadow: 0 6px 16px rgba(229, 73, 36, 0.28);
+}

@@ -1,11 +1,12 @@
 {
-  "tag": "bridge-064bd914f264",
+  "tag": "jumpbyte-images-b1527a83ab61",
+  "revision": "b2524422524343b18e8af047ac36887b448c3daf",
   "hashes": {
-    "windows-amd64": "29bcdf6e353cf6514daf7e878ac9748bf5f97330c7ecfbdf8b3a20971886bc41",
-    "linux-amd64": "77deb6942d0054a55720d7ab01631ff5adf0fb907875a388501fee1203a40556",
-    "linux-arm64": "0205c28edbadfd777c3bd8ccd966d0479ba958ff12b355884c0efffb9c50f7c0",
-    "darwin-arm64": "84a8cc4a1cffecae2b786e54ce6062329abfff5cb7dfefd2e846ea52e1391a6c",
-    "darwin-amd64": "485004ef0b18350989b412fa102d4231f5c3f53cd5f15a167bf3f67f57873162",
-    "windows-arm64": "663f17d0bde7fae6b3129412cbeeafa1f1d7267882047118549b8791b77ac521"
+    "jumpbyte-windows-amd64.exe": "b1527a83ab614aa8b3837a1c88bddfc4cab5b42e1cb53eae5b2d0a190f4931e9",
+    "jumpbyte-windows-arm64.exe": "100d3dd19a3d56746d6e07af0f4b08c118a7425d7d6f02cf499b82ffebbb3edf",
+    "jumpbyte-linux-amd64": "a7c794e6540f0860ec3216a282604e27c3bd2b9a36ecbbc1bb42a1a0612cf3f4",
+    "jumpbyte-linux-arm64": "b88ef1f6568294932ed43611a3977a37317a28407fe0bf85bfed7587ee28188b",
+    "jumpbyte-darwin-amd64": "f0fe64df4a81b1f5ea8396ca6d741d708acf5a1013fc12953c5a92881a683850",
+    "jumpbyte-darwin-arm64": "b1e782b9ed83dbeb9580951332b30b815f30c9eb17f03ebd1e58666b0a84a87e"
   }
 }

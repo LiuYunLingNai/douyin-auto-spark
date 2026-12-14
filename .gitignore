@@ -1,9 +1,7 @@
 node_modules/
 artifacts/
+.build/
 config/config.yaml
-data/*.db
-data/*.db-*
-data/*.db.tmp
-data/template-images/
-data/template-emojis.json
-.preview/
+data/
+*.log
+*.tsbuildinfo

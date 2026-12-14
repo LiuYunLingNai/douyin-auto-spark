@@ -1,107 +1,91 @@
-import plugin from '../../../lib/plugins/plugin.js'
-import schedule from 'node-schedule'
-import { getConfig } from '../components/config.js'
-import { watchConfig } from '../components/config.js'
-import { accountHandlers } from './account.js'
-import { sparkHandlers, scheduledSpark } from './spark.js'
-import { registerSetupRoutes } from '../components/web-setup.js'
-
-let scheduledJob
-let scheduleConfigured = false
-let scheduleTimer
-let setupRoutesError
-
-/** 时区与消息模板里的日期保持一致：服务器不在东八区时，也按北京时间的零点续火 */
-const SCHEDULE_TIMEZONE = 'Asia/Shanghai'
-
-function onConfigChange() {
-  clearTimeout(scheduleTimer)
-  scheduleTimer = setTimeout(refreshScheduledSpark, 150)
-}
-
-/**
- * 构造函数在每条消息上都会执行，这里不能抛错。
- * 配置暂时读不了时只记日志；监听装上后，配置修好会自动重建定时任务。
- */
-function configureScheduledSpark() {
-  if (scheduleConfigured) return
+import { check, errorText, found } from "../core/common.js"
+import { help, replyView } from "../components/reply.js"
+export const patterns = [
+  "^#抖音添加账号$",
+  "^#抖音取消添加$",
+  "^#抖音账号列表$",
+  "^#抖音删除账号\\s+.+$",
+  "^#抖音修改账号\\s+.+$",
+  "^#(?:抖音)?续火(?:\\s*(?:帮助|.+))?$",
+]
+export async function dispatch(s, e) {
+  const msg = String(e.msg),
+    privateChat = e.isPrivate && !e.isGroup
+  const view = (type, data) => replyView(e, type, data, s.cfg.render.enabled)
   try {
-    watchConfig(onConfigChange)
-    scheduleConfigured = true
-  } catch (error) {
-    logger.error('[抖音续火] 配置文件读取失败，暂未创建定时任务', error)
-    return
-  }
-  refreshScheduledSpark()
-}
-
-function refreshScheduledSpark() {
-  scheduledJob?.cancel()
-  scheduledJob = undefined
-  let config
-  try {
-    config = getConfig()
-  } catch (error) {
-    logger.error('[抖音续火] 配置文件读取失败，未创建定时任务', error)
-    return
-  }
-  if (config.schedule.enabled === false) return
-  const cron = normalizeCron(config.schedule.cron)
-  if (!cron) {
-    logger.error('[抖音续火] Cron 表达式格式无效，未创建定时任务')
-    return
-  }
-  const job = schedule.scheduleJob({ rule: cron, tz: SCHEDULE_TIMEZONE }, scheduledSpark)
-  if (!job) {
-    logger.error(`[抖音续火] Cron 表达式无效，未创建定时任务：${cron || '空'}`)
-    return
-  }
-  scheduledJob = job
-}
-
-function normalizeCron(value) {
-  let fields = String(value || '').trim().split(/\s+/).filter(Boolean)
-  if (fields.length === 5) fields = ['0', ...fields]
-  if (fields.length === 7) fields = fields.slice(0, 6)
-  if (fields.length !== 6) return ''
-  return fields.map((field) => field === '?' ? '*' : field).join(' ')
-}
-
-export class DouyinAutoSpark extends plugin {
-  constructor() {
-    super({
-      name: '抖音续火',
-      dsc: '多人独立管理抖音续火账号',
-      event: 'message',
-      priority: -5000,
-      rule: [
-        { reg: '^#抖音默认模板$', fnc: 'editDefaultTemplate', permission: 'master' },
-        { reg: '^#抖音管理账号$', fnc: 'manageAccounts', permission: 'master' },
-        { reg: '^#抖音添加账号$', fnc: 'startAddAccount', permission: 'all' },
-        { reg: '^#抖音取消添加$', fnc: 'cancelAddAccount', permission: 'all' },
-        { reg: '^#抖音账号列表$', fnc: 'accountList', permission: 'all' },
-        { reg: '^#抖音删除账号\\s+.+$', fnc: 'removeAccount', permission: 'all' },
-        { reg: '^#抖音修改账号\\s+.+$', fnc: 'editAccount', permission: 'all' },
-        { reg: '^#抖音设置邮箱\\s+\\S+$', fnc: 'setEmail', permission: 'all' },
-        { reg: '^#抖音成功邮件开启$', fnc: 'enableSuccessEmail', permission: 'all' },
-        { reg: '^#抖音成功邮件关闭$', fnc: 'disableSuccessEmail', permission: 'all' },
-        { reg: '^#抖音清除邮箱$', fnc: 'clearEmail', permission: 'all' },
-        { reg: '^#抖音邮箱$', fnc: 'showEmail', permission: 'all' },
-        { reg: '^#(?:抖音)?续火(?:\\s*(?:帮助|.+))?$', fnc: 'spark', permission: 'all' },
-      ],
-      task: [],
+    const isSpark = /^#(?:抖音)?续火/.test(msg),
+      arg = msg.replace(/^#(?:抖音)?续火/, "").trim()
+    if (isSpark && arg === "帮助")
+      return view("help", { commands: e.isMaster ? [...help, "#抖音安装依赖"] : help })
+    if (!privateChat && !isSpark) {
+      await e.reply("请私聊机器人管理账号")
+      return true
+    }
+    const u = s.account.identify({
+      adapter: e.bot?.adapter?.id || e.bot?.adapter?.name || "TRSS",
+      bot: e.self_id,
+      qq: e.user_id,
+      nickname: e.sender?.nickname,
     })
-    configureScheduledSpark()
-    try {
-      registerSetupRoutes()
-    } catch (error) {
-      // 同一原因只记一次，避免每条消息刷屏；用户发命令时会拿到具体报错
-      if (setupRoutesError !== error.message) {
-        setupRoutesError = error.message
-        logger.error('[抖音续火] 网页服务注册失败', error)
+    const accounts = s.account.list(u)
+    if (isSpark) {
+      check(arg !== "全部", "请发送 #续火 执行自己的全部账号")
+      const accountId = arg ? found(accounts.find(x => x.name === arg)).id : null
+      const { id } = s.runner.start(u, { accountId })
+      await s.runner.wait(id)
+      const {
+        accounts: results,
+        feedbackCode,
+        version,
+        errors,
+        total,
+        success,
+        failed,
+        skipped,
+        unknown,
+        cancelled,
+      } = s.runner.read(u, id)
+      const data = {
+        feedbackCode,
+        version,
+        errors,
+        summary: { total, success, failed, skipped, unknown, cancelled },
+      }
+      if (privateChat) data.accounts = results
+      return view("spark-result", data)
+    }
+    if (msg === "#抖音账号列表")
+      return view("account-list", {
+        accounts: accounts.map(({ name, targets, enabled, paused, login, time }) => ({
+          name,
+          targets,
+          enabled,
+          paused,
+          login,
+          time,
+        })),
+      })
+    if (msg === "#抖音取消添加") {
+      s.account.revokeLinks(u)
+      await e.reply("未使用的链接已失效")
+      return true
+    }
+    let accountId = null
+    if (msg !== "#抖音添加账号") {
+      const name = msg.replace(/^#抖音(?:修改|删除)账号\s+/, "").trim()
+      accountId = found(accounts.find(a => a.name === name)).id
+      if (msg.startsWith("#抖音删除账号")) {
+        s.account.remove(u, accountId)
+        await e.reply("已解除账号绑定")
+        return true
       }
     }
+    check(s.server?.listening, "个人网页服务尚未启动", 503)
+    await e.reply(
+      `个人配置链接（${s.cfg.web.linkExpiresMinutes} 分钟内有效，请勿转发）\n${s.account.issue(u, accountId)}`,
+    )
+  } catch (e1) {
+    await e.reply(privateChat ? errorText(e1) : "暂时无法执行，请私聊查看账号状态")
   }
+  return true
 }
-
-Object.assign(DouyinAutoSpark.prototype, accountHandlers, sparkHandlers)

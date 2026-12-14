@@ -1,45 +1,19 @@
-# 全局配置，账号和目标会话通过机器人命令添加。
-download:
-  githubMode: direct
-  githubMirror: ""
-
+web:
+  host: 127.0.0.1
+  port: 3065
+  baseUrl: ''
+  linkExpiresMinutes: 10
+  sessionExpiresMinutes: 120
 schedule:
   enabled: true
-  cron: "0 10 0 * * *"
-
+  time: '20:00'
 message:
-  # 未设置消息模板时，是否在随机一言后附带出处
+  template: '{{friend}}，今天也要记得续火呀！'
   includeSource: true
-  # 消息模板，留空发送随机一言；换行写 \n
-  # 占位符：{{account}} 账号别名、{{friend}} 会话名、{{yiyan}} 一言正文、{{from}} 一言出处、{{date}} 日期、{{time}} 时间、{{weekday}} 星期
-  template: '{{friend}}，今天的火花到账啦🔥\n{{yiyan}}\n——「{{from}}」\n{{date}} {{weekday}}'
-
-smtp:
-  enabled: false
-  host: smtp.qq.com
-  port: 465
-  secure: true
-  username: ""
-  password: ""
-  from: ""
-
-web:
-  # true 时挂载到 TRSS 的 /douyin-auto-spark；false 时使用独立网页服务
-  mountToTrss: true
-  # 仅在未挂载到 TRSS 时使用，修改后需重启云崽
-  standalonePort: 3065
-  # 独立网页服务的监听地址，修改后需重启云崽。留空时自动判断：baseUrl 为空或是本机地址则只监听 127.0.0.1，
-  # 否则监听全部网卡（局域网设备才能访问）。可填 0.0.0.0、127.0.0.1 或指定网卡 IP
-  standaloneHost: ""
-  # 机器人发出的链接以此地址开头，填你点链接的设备能访问到的完整地址，端口需与实际服务端口一致
-  # 例如局域网手机访问填 http://192.168.1.10:2536；留空时挂载模式取云崽 Bot.url，独立模式取 http://127.0.0.1:独立端口
-  baseUrl: ""
-  linkExpiresMinutes: 10
-  # 添加或修改网页保存成功后撤回发送给用户的网页链接消息
-  recallSetupMessageOnComplete: false
-  # 网页链接发送后自动撤回秒数，0 表示不自动撤回
-  setupMessageRecallSeconds: 0
-
+runner:
+  concurrency: 5
+history:
+  retentionDays: 30
+  auditDays: 90
 render:
-  # 图片卡片输出（帮助 / 账号列表 / 续火结果），关闭后回退纯文字
   enabled: true

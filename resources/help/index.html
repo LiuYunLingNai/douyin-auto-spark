@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>抖音续火 · 使用指南</title>
+    <link rel="stylesheet" href="{{_res_path}}help/style.css" />
+  </head>
+  <body>
+    <div id="container">
+      <div class="poster">
+        <header class="hero">
+          <div class="hero-orb-1"></div>
+          <div class="hero-orb-2"></div>
+
+          <div class="hero-top">
+            <div class="hero-brand">
+              <div class="hero-seal">
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2.6c1.5 2.7 4.4 4.7 5.2 8.1.7 3.1-.9 6.6-3.9 8.1a6.4 6.4 0 0 1-7.4-1.3c-2-2.2-2.2-5.7-.5-8.4.4.9 1.1 1.7 2 2-.2-3.1 1.7-6 4.6-8.5Z" />
+                  <path d="M12.2 12.2c.9 1.3 1.5 2.4 1.3 3.8-.2 1.2-1.1 2-2.2 2-1.2 0-2.1-.9-2.1-2.2 0-1.4 1.2-2.4 3-3.6Z" />
+                </svg>
+              </div>
+              <div>
+                <div class="hero-kicker">DOUYIN AUTO SPARK</div>
+                <h1 class="hero-title">抖音续火</h1>
+                <p class="hero-sub">私聊绑号，到点自动给选中的好友和群发消息</p>
+              </div>
+            </div>
+
+            <div class="hero-stamp">
+              <div class="hero-stamp-label">北京时间</div>
+              <div class="hero-stamp-val">{{generatedAt}}</div>
+            </div>
+          </div>
+
+          <div class="hero-flow">
+            <div class="flow-step">
+              <span class="flow-num">01</span>
+              <div>
+                <div class="flow-title">拿临时链接</div>
+                <div class="flow-desc">私聊发 #抖音添加账号</div>
+              </div>
+            </div>
+            <div class="flow-step">
+              <span class="flow-num">02</span>
+              <div>
+                <div class="flow-title">扫码选好友</div>
+                <div class="flow-desc">进网页扫码，勾好友和定时</div>
+              </div>
+            </div>
+            <div class="flow-step">
+              <span class="flow-num">03</span>
+              <div>
+                <div class="flow-title">到点自动发</div>
+                <div class="flow-desc">每天按时发，也能随时发 #续火</div>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <main class="body">
+          {{if totalCommands === 0}}
+          <div class="empty-box">
+            <strong>暂无可用指令</strong>
+            <div style="margin-top: 6px; font-size: 13px;">请联系管理员检查插件加载状态。</div>
+          </div>
+          {{else}}
+
+          {{if sparkCommands && sparkCommands.length > 0}}
+          <section>
+            <div class="section-head">
+              <div class="section-title-wrap">
+                <span class="section-marker"></span>
+                <h2 class="section-title">手动续火</h2>
+              </div>
+              <span class="section-note">群里触发只看总数，不露账号和好友</span>
+            </div>
+
+            <div class="spark-grid {{sparkCommands.length === 1 ? 'spark-grid-single' : ''}}">
+              {{each sparkCommands item}}
+              <div class="spark-card {{item.featured ? 'spark-card-primary' : ''}}">
+                <div class="spark-card-top">
+                  <div style="display: flex; align-items: center; gap: 10px;">
+                    <div class="spark-icon-box {{item.featured ? '' : 'spark-icon-soft'}}">
+                      {{if item.icon === 'target'}}
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="8" />
+                        <circle cx="12" cy="12" r="3.5" />
+                        <path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22" />
+                      </svg>
+                      {{else}}
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2.6c1.5 2.7 4.4 4.7 5.2 8.1.7 3.1-.9 6.6-3.9 8.1a6.4 6.4 0 0 1-7.4-1.3c-2-2.2-2.2-5.7-.5-8.4.4.9 1.1 1.7 2 2-.2-3.1 1.7-6 4.6-8.5Z" />
+                      </svg>
+                      {{/if}}
+                    </div>
+                    <span style="font-size: 13.5px; font-weight: 700; color: #7a2a15;">{{item.title}}</span>
+                  </div>
+                  <span class="scope-pill scope-spark">{{item.scope}}</span>
+                </div>
+
+                <div class="cmd-line">
+                  <span class="cmd-main">{{item.prefix}}</span>
+                  {{if item.arg}}
+                  <span class="cmd-arg">{{item.arg}}</span>
+                  {{/if}}
+                </div>
+
+                {{if item.hint}}
+                <p class="spark-desc">{{item.hint}}</p>
+                {{/if}}
+              </div>
+              {{/each}}
+            </div>
+          </section>
+          {{/if}}
+
+          {{if manageCommands && manageCommands.length > 0}}
+          <section>
+            <div class="section-head">
+              <div class="section-title-wrap">
+                <span class="section-marker section-marker-dark"></span>
+                <h2 class="section-title">账号管理</h2>
+              </div>
+              <span class="section-note">绑号、改配置、删号都要私聊发</span>
+            </div>
+
+            <div class="manage-grid">
+              {{each manageCommands item}}
+              <div class="manage-card {{item.danger ? 'manage-card-danger' : ''}}">
+                <div class="manage-icon">
+                  {{if item.icon === 'qr'}}
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="4" y="4" width="6" height="6" rx="1" />
+                    <rect x="14" y="4" width="6" height="6" rx="1" />
+                    <rect x="4" y="14" width="6" height="6" rx="1" />
+                    <path d="M14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z" />
+                  </svg>
+                  {{else if item.icon === 'list'}}
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="9" cy="8.5" r="3" />
+                    <circle cx="16.5" cy="9.5" r="2.2" />
+                    <path d="M3.5 19c.6-2.7 2.7-4.3 5.5-4.3s4.9 1.6 5.5 4.3" />
+                    <path d="M15 15.4c2 .2 3.5 1.4 4.1 3.6" />
+                  </svg>
+                  {{else if item.icon === 'sliders'}}
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 7h16M4 17h16" />
+                    <circle cx="9" cy="7" r="2.5" fill="#ffffff" />
+                    <circle cx="15" cy="17" r="2.5" fill="#ffffff" />
+                  </svg>
+                  {{else if item.icon === 'ban'}}
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="8" />
+                    <path d="M6.4 6.4l11.2 11.2" />
+                  </svg>
+                  {{else if item.icon === 'trash'}}
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4.5 7h15M9.5 7V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2M6.5 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h6a1.5 1.5 0 0 0 1.5-1.5L17.5 7" />
+                  </svg>
+                  {{else}}
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="4.5" y="3.5" width="15" height="17" rx="2" />
+                    <path d="M8.5 8.5h7M8.5 12.5h7M8.5 16.5h4.5" />
+                  </svg>
+                  {{/if}}
+                </div>
+                <div class="manage-body">
+                  <div class="manage-head">
+                    <span class="manage-title">{{item.title}}</span>
+                    <span class="scope-pill {{item.scope === '私聊' ? 'scope-private' : 'scope-both'}}">{{item.scope}}</span>
+                  </div>
+                  <div class="cmd-line">
+                    <span class="manage-cmd">{{item.prefix}}</span>
+                    {{if item.arg}}
+                    <span class="manage-arg">{{item.arg}}</span>
+                    {{/if}}
+                  </div>
+                  {{if item.hint}}
+                  <p class="manage-hint">{{item.hint}}</p>
+                  {{/if}}
+                </div>
+              </div>
+              {{/each}}
+            </div>
+          </section>
+          {{/if}}
+
+          {{/if}}
+
+          <section class="guard-grid">
+            <div class="guard-card">
+              <div class="guard-icon">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 3 5 6v6c0 4.5 3 7.8 7 9 4-1.2 7-4.5 7-9V6l-7-3Z" />
+                </svg>
+              </div>
+              <div>
+                <div class="guard-title">链接别转发</div>
+                <div class="guard-text">临时链接只在私聊发，10 分钟后过期。</div>
+              </div>
+            </div>
+            <div class="guard-card">
+              <div class="guard-icon">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 8v4M12 16h.01" />
+                </svg>
+              </div>
+              <div>
+                <div class="guard-title">关于火花</div>
+                <div class="guard-text">显示成功只代表消息发出去了，火花亮没亮看抖音。</div>
+              </div>
+            </div>
+          </section>
+        </main>
+
+        <footer class="poster-footer">
+          <span class="footer-brand">抖音续火</span>
+          <span>共 {{totalCommands}} 条指令 · 私聊发 #抖音添加账号 开始</span>
+        </footer>
+      </div>
+    </div>
+  </body>
+</html>

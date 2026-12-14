@@ -1,20 +1,22 @@
 {
   "name": "douyin-auto-spark",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "license": "GPL-3.0-only",
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
+    "test": "node --test tests/*.test.js",
+    "test:host": "node tests/host.mjs",
     "install:jumpbyte": "node bridge/install.mjs",
     "build:jumpbyte": "node bridge/build.mjs",
-    "release:jumpbyte": "node bridge/build.mjs --release"
+    "release:jumpbyte": "node bridge/build.mjs --all",
+    "docs": "node docs/generate.mjs"
   },
   "dependencies": {
-    "chalk": "^5.6.2",
-    "dayjs": "1.11.21",
-    "node-schedule": "^2.1.1",
-    "nodemailer": "^7.0.6",
-    "sql.js": "^1.13.0",
+    "express": "^5.2.1",
+    "image-size": "^2.0.2",
     "yaml": "^2.8.1"
-  },
-  "packageManager": "pnpm@11.19.0"
+  }
 }

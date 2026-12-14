@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:," />
+    <title>抖音续火 · 锅巴管理扩展</title>
+    <link rel="stylesheet" href="./dashboard.css" />
+    <script src="./dashboard.js" defer></script>
+  </head>
+  <body>
+    <div id="app" class="guoba-app">
+      <header class="topbar">
+        <div class="topbar-brand">
+          <div class="brand-badge" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2.6c1.5 2.7 4.4 4.7 5.2 8.1.7 3.1-.9 6.6-3.9 8.1a6.4 6.4 0 0 1-7.4-1.3c-2-2.2-2.2-5.7-.5-8.4.4.9 1.1 1.7 2 2-.2-3.1 1.7-6 4.6-8.5Z" />
+              <path d="M12.2 12.2c.9 1.3 1.5 2.4 1.3 3.8-.2 1.2-1.1 2-2.2 2-1.2 0-2.1-.9-2.1-2.2 0-1.4 1.2-2.4 3-3.6Z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="brand-title">抖音续火管理台</h1>
+            <p class="brand-sub" id="topbar-meta">正在连接锅巴接口...</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-hero btn-sm" id="btn-refresh">刷新当前页</button>
+          <button type="button" class="btn btn-hero btn-sm" id="btn-theme" aria-label="切换浅色或深色主题">切换主题</button>
+        </div>
+      </header>
+
+      <div id="auth-banner" class="banner banner-warn hidden" role="alert"></div>
+
+      <nav class="tab-bar" role="tablist" aria-label="管理模块导航">
+        <button type="button" class="tab-btn" role="tab" data-tab="overview" aria-selected="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>运行总览</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" data-tab="users" aria-selected="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8.5" r="3"/><circle cx="16.5" cy="9.5" r="2.2"/><path d="M3.5 19c.6-2.8 2.7-4.4 5.5-4.4s4.9 1.6 5.5 4.4"/><path d="M15 15.4c2 .2 3.5 1.4 4.1 3.6"/></svg>
+          <span>总用户管理</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" data-tab="accounts" aria-selected="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c.8-3.2 3.5-5 7-5s6.2 1.8 7 5"/></svg>
+          <span>全部账号</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" data-tab="statistics" aria-selected="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19h16M7 15v-4M12 15V7M17 15v-6"/></svg>
+          <span>趋势统计</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" data-tab="diagnostics" aria-selected="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 12h4l2.5-6 3 12 2.5-6H20"/></svg>
+          <span>服务诊断</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" data-tab="feedback" aria-selected="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg>
+          <span>反馈排查</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" data-tab="template" aria-selected="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4.5" y="3.5" width="15" height="17" rx="2"/><path d="M8.5 8.5h7M8.5 12.5h7M8.5 16.5h4.5"/></svg>
+          <span>模板预览</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" data-tab="audit" aria-selected="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>
+          <span>操作日志</span>
+        </button>
+      </nav>
+
+      <main id="panel-root" class="panel-main" tabindex="-1"></main>
+    </div>
+
+    <div id="modal-root" class="modal-backdrop hidden" role="dialog" aria-modal="true"></div>
+    <div id="toast-root" class="toast-stack" aria-live="polite"></div>
+  </body>
+</html>
