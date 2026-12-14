@@ -206,7 +206,7 @@ const returns = {
 const spec = {
   openapi: "3.1.0",
   info: { title: "douyin-auto-spark 个人 API", version: "2.0.0" },
-  servers: [{ url: "/api/v1" }],
+  servers: [{ url: "/api/v1" }, { url: "/douyin-auto-spark/api/v1" }],
   components: { securitySchemes: { bearer: { type: "http", scheme: "bearer" } }, schemas },
   security: [{ bearer: [] }],
   paths: {},

@@ -22,7 +22,9 @@ npm test
 
 ## 配置与启动
 
-默认值见 `config/default_config.yaml`。锅巴保存后写入 `config/config.yaml`，手动编辑后重启生效。端口与监听地址需重启。每个数据目录只运行一个插件进程。使用云崽自身的重启方式加载插件，不单独执行 index.js。默认 `127.0.0.1:3065`，`web.baseUrl` 留空生成本机链接。提供给其他人时设置独立 HTTPS 域名，例如 `https://spark.example.org`，不含子路径。仅把个人站点反代至插件，锅巴另行管理。
+默认值见 `config/default_config.yaml`。锅巴保存后写入 `config/config.yaml`。切换 `web.mountToTrss`、改监听地址或端口后需重启云崽。独立模式默认监听 `127.0.0.1:3065`。挂载模式共享 TRSS 端口，路由为 `/douyin-auto-spark/`，个人 API 仍使用插件自己的会话鉴权。每个数据目录只运行一个插件进程。
+
+`web.baseUrl` 填访客可访问的 HTTP 或 HTTPS 地址，不含子路径。留空时独立模式使用本机地址，挂载模式使用 `Bot.url`。挂载模式反代时请保留 `/douyin-auto-spark/` 路径，仅开放该路径即可。公网部署建议使用 HTTPS。以下是独立模式的配置示例。
 
 ```nginx
 # 放在已配置证书的 HTTPS server 块中
@@ -46,5 +48,7 @@ location / {
 ## 安装与更新图片桥接
 
 完整离线包解压到云崽 `plugins` 目录，按宿主要求装好 Node 依赖，加载插件后由主人发送 `#抖音安装依赖`。也可在启动云崽前于插件目录运行 `npm run install:jumpbyte`。此命令只安装 JumpByte 桥接。单独下载的文件可用 `node bridge/install.mjs 文件路径` 安装。不要把上游的独立网关程序放到此位置。
+
+锅巴「依赖安装」可以设置 `download.githubMode` 为 `direct` 或 `mirror`。镜像模式还需填写 `download.githubMirror`，安装程序使用“镜像前缀/GitHub 原下载地址”。命令行安装同样读取该配置。遇到 HTTP 404 时，请核对清单的发布标签是否已有对应平台文件。
 
 发布者运行 `npm run release:jumpbyte` 后保留 `bridge/release.json`，按清单内的 `tag` 发布六个同名平台文件。下载源为 LiuYunLingNai/douyin-auto-spark 的 GitHub Releases。安装程序比对本机文件、离线平台文件或下载文件的 SHA-256。校验失败时保留原程序。旧模板无需修改，数据库首次加载会添加图片与分段进度表。图片保存在账号所属用户的数据库记录中，备份和访问控制需一并覆盖。

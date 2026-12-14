@@ -31,10 +31,26 @@ export function config(input = {}) {
     }
   if (v.web.baseUrl)
     check(
-      /^https:\/\/[^/?#@]+\/?$/.test(v.web.baseUrl) && URL.canParse(v.web.baseUrl),
-      "请填写 HTTPS 域名，不含子路径",
+      /^https?:\/\/[^/?#@\s\\]+\/?$/.test(v.web.baseUrl) && URL.canParse(v.web.baseUrl),
+      "请填写 HTTP 或 HTTPS 访问地址，不含子路径",
     )
   check(v.web.host.trim(), "缺少监听地址")
+  check(["direct", "mirror"].includes(v.download.githubMode), "未知依赖下载方式")
+  v.download.githubMirror = v.download.githubMirror.trim()
+  if (v.download.githubMode === "mirror") {
+    const url = URL.parse(v.download.githubMirror)
+    check(
+      url &&
+        /^https?:\/\//.test(v.download.githubMirror) &&
+        !url.username &&
+        !url.password &&
+        !url.search &&
+        !url.hash &&
+        !/[?#\\\s]/.test(v.download.githubMirror),
+      "请填写完整的 HTTP 或 HTTPS 镜像前缀",
+    )
+    v.download.githubMirror = url.href.replace(/\/+$/, "")
+  }
   time(v.schedule.time)
   validate(v.message.template)
   return v

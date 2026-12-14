@@ -3,6 +3,7 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { root, check, Problem } from "../core/common.js"
+import { load } from "../components/config.js"
 
 export function target(platform = process.platform, arch = process.arch) {
   const os = platform === "win32" ? "windows" : platform
@@ -25,7 +26,7 @@ async function read(file) {
 }
 async function download(url) {
   const res = await fetch(url, { signal: AbortSignal.timeout(90000) })
-  check(res.ok, `下载失败（HTTP ${res.status}），请使用完整离线安装包`)
+  check(res.ok, `下载失败（HTTP ${res.status}），请使用完整离线安装包`, res.status)
   const chunks = []
   let size = 0
   for await (const chunk of res.body) {
@@ -42,6 +43,7 @@ export async function install({
   fetchAsset = download,
   manifest,
   source,
+  settings = {},
 } = {}) {
   const { asset, name } = target(platform, arch)
   manifest ??= JSON.parse(await fs.readFile(new URL("./release.json", import.meta.url), "utf8"))
@@ -54,10 +56,19 @@ export async function install({
   const matched = !!current && hash(current) === sha
   if (!matched) {
     let data = await read(source || local)
-    if (!data && !source)
-      data = await fetchAsset(
-        `https://github.com/LiuYunLingNai/douyin-auto-spark/releases/download/${encodeURIComponent(manifest.tag)}/${asset}`,
-      )
+    if (!data && !source) {
+      const url = `https://github.com/LiuYunLingNai/douyin-auto-spark/releases/download/${encodeURIComponent(manifest.tag)}/${asset}`
+      const mirror = settings.githubMode === "mirror"
+      const prefix = mirror ? String(settings.githubMirror || "").replace(/\/+$/, "") : ""
+      check(!mirror || prefix, "请先设置 GitHub 镜像地址")
+      try {
+        data = await fetchAsset(prefix ? `${prefix}/${url}` : url)
+      } catch (e) {
+        if (e instanceof Problem && e.status === 404)
+          throw new Problem(`下载失败（HTTP 404），${mirror ? "镜像未找到" : "GitHub 未找到"} ${manifest.tag} 的 ${asset}，请检查发布文件或使用离线包`, 404)
+        throw e
+      }
+    }
     check(data && hash(data) === sha, "JumpByte 校验失败，保留原文件")
     const tmp = path.join(dir, `.jumpbyte-${randomUUID()}.tmp`)
     try {
@@ -93,7 +104,7 @@ export async function installCommand(s, e, installer = install) {
     await e.reply("正在检查并安装 JumpByte…")
     let message
     try {
-      message = await installer()
+      message = await installer({ settings: s.cfg.download })
     } catch (err) {
       message = err instanceof Problem ? err.message : "安装失败，请检查网络、目录权限或使用离线包"
     }
@@ -105,7 +116,7 @@ export async function installCommand(s, e, installer = install) {
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    console.log(await install({ source: process.argv[2] }))
+    console.log(await install({ source: process.argv[2], settings: load().download }))
   } catch (e) {
     console.error(e.message)
     process.exitCode = 1

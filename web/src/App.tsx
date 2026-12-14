@@ -6,6 +6,7 @@ import {
   AccountIcon,
   AlertIcon,
   ChatIcon,
+  CloseIcon,
   FlameIcon,
   HistoryIcon,
   LogoutIcon,
@@ -609,6 +610,14 @@ export function App() {
         {toasts.map(t => (
           <div key={t.id} className={`toast toast-${t.tone}`}>
             <span>{t.message}</span>
+            <button
+              type="button"
+              className="toast-close"
+              aria-label="关闭提示"
+              onClick={() => setToasts(prev => prev.filter(x => x.id !== t.id))}
+            >
+              <CloseIcon size={14} />
+            </button>
           </div>
         ))}
       </div>

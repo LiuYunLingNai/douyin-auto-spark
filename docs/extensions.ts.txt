@@ -10,7 +10,7 @@ export type Overview = Dashboard & {users:{total:number,enabled:number,disabled:
 export type Audit = {id:number, created:number, actor:'guoba',action:string,userId:string|null,accountId:string|null,ok:number}
 export type AdminAction = 'enableUser'|'disableUser'|'deleteUser'|'pauseAccount'|'resumeAccount'|'unbindAccount'
 export type AdminRequest = {action:AdminAction,args:[{userId:string,accountId?:string,confirm:string}]}
-export type Diagnostics = {version:string,bridge:{installed:boolean,build:string|null},db:{bytes:number,connected:boolean},queue:Queue,schedule:{enabled:boolean,time:string},web:{listening:boolean,port:number,deployed:boolean},quotes:number,templateValid:boolean}
+export type Diagnostics = {version:string,bridge:{installed:boolean,build:string|null},db:{bytes:number,connected:boolean},queue:Queue,schedule:{enabled:boolean,time:string},web:{listening:boolean,port:number|null,mode:'mounted'|'standalone',path:string,deployed:boolean},quotes:number,templateValid:boolean}
 export type DiagError = {reason:string,httpStatus:number|null,bizCode:string,checkCode:string,detail:string,count:number}
 export type FeedbackLookup = {
   query:string,

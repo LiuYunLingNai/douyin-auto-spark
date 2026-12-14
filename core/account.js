@@ -48,7 +48,8 @@ export function accounts(s) {
     const k = token(),
       { baseUrl, port, linkExpiresMinutes } = s.cfg.web
     links.set(k, { userId: u, accountId, expires: s.now() + linkExpiresMinutes * 60000 })
-    return `${(baseUrl || `http://127.0.0.1:${port}`).replace(/\/$/, "")}/#ticket=${k}`
+    const origin = baseUrl || s.web?.origin() || `http://127.0.0.1:${port}`
+    return `${origin.replace(/\/$/, "")}${s.web?.prefix || ""}/#ticket=${k}`
   }
   function read(map, k) {
     const v = map.get(k)

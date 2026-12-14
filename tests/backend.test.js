@@ -774,7 +774,8 @@ test("安装依赖识别六个平台、校验失败保留旧文件、重复运�
   await install(options)
   assert.equal(downloads, 1)
   let calls = 0
-  const run = () => {
+  const run = ({ settings }) => {
+    assert.deepEqual(settings, f.s.cfg.download)
     calls++
     return "ok"
   }
@@ -788,4 +789,37 @@ test("安装依赖识别六个平台、校验失败保留旧文件、重复运�
   f.s.installing = false
   await installCommand(f.s, e, run)
   assert.equal(calls, 1)
+})
+
+test("镜像只改变下载地址，离线文件和 SHA-256 校验继续生效", async t => {
+  const { install } = await import("../bridge/install.mjs")
+  const { createHash } = await import("node:crypto")
+  const f = fixture(t)
+  const base = path.dirname(f.s.db.file)
+  const { download: settings } = config({
+    web: { mountToTrss: true, baseUrl: "http://192.168.0.9:2536" },
+    download: { githubMode: "mirror", githubMirror: "https://mirror.example.com/proxy/" },
+  })
+  for (const url of ["", "file:///tmp", "https://user@mirror.example.com/", "https://mirror.example.com/?x=1"])
+    assert.throws(() => config({ download: { githubMode: "mirror", githubMirror: url } }), /镜像前缀/)
+  const data = Buffer.from("verified-bridge")
+  const asset = "jumpbyte-linux-amd64"
+  const manifest = {
+    tag: "bridge-test",
+    hashes: { [asset]: createHash("sha256").update(data).digest("hex") },
+  }
+  const direct = `https://github.com/LiuYunLingNai/douyin-auto-spark/releases/download/bridge-test/${asset}`
+  const urls = []
+  const fetchAsset = async url => {
+    urls.push(url)
+    return data
+  }
+  const options = { platform: "linux", arch: "x64", manifest, settings, fetchAsset }
+  await install({ ...options, dir: path.join(base, "mirror") })
+  await install({ ...options, dir: path.join(base, "direct"), settings: { ...settings, githubMode: "direct" } })
+  const offline = path.join(base, "offline")
+  fs.mkdirSync(offline)
+  fs.writeFileSync(path.join(offline, asset), data)
+  await install({ ...options, dir: offline })
+  assert.deepEqual(urls, [`https://mirror.example.com/proxy/${direct}`, direct])
 })

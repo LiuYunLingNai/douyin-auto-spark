@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react"
 import { api, ApiError } from "../api"
 import type { PreviewResult } from "../types"
+import { FlameIcon, FolderIcon, ImageIcon, LinkIcon } from "./Icons"
 
 const tag = /{{image:([a-f0-9-]{36})}}/g
 const sparkEmojiTag = "{{spark_emoji}}"
 const maxImageBytes = 5 * 1024 * 1024
+
 function readFile(file: Blob) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
@@ -56,6 +58,7 @@ async function importImage(link: string) {
   }
   return api.uploadImage(await readFile(new Blob(chunks)))
 }
+
 function Photo({ id }: { id: string }) {
   const [url, setUrl] = useState("")
   useEffect(() => {
@@ -72,24 +75,45 @@ function Photo({ id }: { id: string }) {
       valid = false
     }
   }, [id])
-  if (!url || url === "error")
-    return <span className="field-hint">{url ? "图片不可用" : "加载中…"}</span>
+  if (!url || url === "error") {
+    return (
+      <div className="spark-image-placeholder">
+        <span className="field-hint">{url ? "图片不可用" : "加载中…"}</span>
+      </div>
+    )
+  }
   return <img src={url} alt="续火图片" className="spark-image" />
 }
+
 export function MessagePreview({ result }: { result: PreviewResult }) {
+  const parts = result.parts
+  if (!parts || parts.length === 0) {
+    return <div className="preview-box">{result.text}</div>
+  }
   return (
-    <div className="preview-box">
-      {result.parts?.map((p, i) =>
+    <div className="preview-box preview-chat-stack">
+      {parts.map((p, i) =>
         p.type === "image" ? (
-          <Photo key={i + p.value} id={p.value} />
+          <div key={i + p.value} className="preview-bubble preview-bubble-img">
+            <Photo id={p.value} />
+          </div>
+        ) : p.type === "sparkEmoji" ? (
+          <div key={i} className="preview-bubble preview-bubble-emoji">
+            <FlameIcon size={15} />
+            <span>[续火花]</span>
+          </div>
         ) : (
-          <div key={i}>{p.type === "sparkEmoji" ? "[续火花]" : p.value}</div>
+          <div key={i} className="preview-bubble">
+            {p.value}
+          </div>
         ),
-      ) ?? result.text}
+      )}
     </div>
   )
 }
+
 type Props = { id: string; value: string; onChange: (s: string) => void; placeholder: string }
+
 export function ImageEditor({ id, value, onChange, placeholder }: Props) {
   const input = useRef<HTMLInputElement>(null)
   const area = useRef<HTMLTextAreaElement>(null)
@@ -104,14 +128,16 @@ export function ImageEditor({ id, value, onChange, placeholder }: Props) {
   const visible = value.replace(tag, (_, key) => `[图片${unique.indexOf(key) + 1}]`)
   const latest = useRef({ value, onChange })
   latest.current = { value, onChange }
+
   const expand = (raw: string) =>
     raw.replace(/\[图片(\d+)\]/g, (match, n) =>
       unique[Number(n) - 1] ? `{{image:${unique[Number(n) - 1]}}}` : match,
     )
+
   function insert(key: string) {
-    const marker = `{{image:${key}}}`
-    insertMarker(marker)
+    insertMarker(`{{image:${key}}}`)
   }
+
   function insertMarker(marker: string) {
     if (!area.current) return
     const current = latest.current.value
@@ -124,7 +150,6 @@ export function ImageEditor({ id, value, onChange, placeholder }: Props) {
       setError("模板含图片和表情标记不能超过 2000 字符")
       return
     }
-    // Insert at the selected cursor position.
     let pos = current.length
     if (value === current && area.current.dataset.touched) {
       const end = area.current.selectionEnd
@@ -136,6 +161,7 @@ export function ImageEditor({ id, value, onChange, placeholder }: Props) {
     setError("")
     setLibrary(null)
   }
+
   async function addImage(load: () => Promise<{ id: string }>) {
     setBusy(true)
     setError("")
@@ -150,6 +176,7 @@ export function ImageEditor({ id, value, onChange, placeholder }: Props) {
       setBusy(false)
     }
   }
+
   function upload(file: File) {
     if (file.size > maxImageBytes) {
       setError("单张图片不能超过 5 MiB")
@@ -157,6 +184,7 @@ export function ImageEditor({ id, value, onChange, placeholder }: Props) {
     }
     return addImage(async () => api.uploadImage(await readFile(file)))
   }
+
   async function toggleLibrary() {
     if (library) {
       setLibrary(null)
@@ -170,6 +198,7 @@ export function ImageEditor({ id, value, onChange, placeholder }: Props) {
       setError("无法加载图片库")
     }
   }
+
   async function remove(key: string) {
     if (!window.confirm("从个人图片库删除这张未使用的图片？")) return
     try {
@@ -181,12 +210,15 @@ export function ImageEditor({ id, value, onChange, placeholder }: Props) {
       setError(e instanceof Error ? e.message : "删除失败")
     }
   }
+
+  const libTotalPages = library ? Math.max(1, Math.ceil(library.length / 6)) : 1
+
   return (
-    <>
+    <div className="editor-shell">
       <textarea
         ref={area}
         id={id}
-        className="textarea"
+        className="textarea editor-textarea"
         maxLength={2000}
         placeholder={placeholder}
         value={visible}
@@ -198,77 +230,68 @@ export function ImageEditor({ id, value, onChange, placeholder }: Props) {
           if (next.length <= 2000) onChange(next)
         }}
       />
-      {photos.length > 0 && (
-        <div className="spark-gallery">
-          {photos.map((m, i) => (
-            <div className="spark-thumb" key={m[1] + i}>
-              <Photo id={m[1]} />
-              <button
-                type="button"
-                onClick={() =>
-                  onChange(value.slice(0, m.index) + value.slice(m.index! + m[0].length))
-                }
-              >
-                移除图片{unique.indexOf(m[1]) + 1}
-              </button>
-            </div>
-          ))}
+
+      <div className="editor-toolbar">
+        <div className="editor-toolbar-actions">
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={busy || value.includes(sparkEmojiTag)}
+            onClick={() => insertMarker(sparkEmojiTag)}
+          >
+            <FlameIcon size={14} />
+            插入续火花
+          </button>
+          <input
+            type="file"
+            hidden
+            ref={input}
+            accept="image/jpeg,image/png,image/gif"
+            onChange={ev => {
+              const file = ev.target.files?.[0]
+              ev.target.value = ""
+              if (file) void upload(file)
+            }}
+          />
+          <button
+            className="btn btn-sm"
+            type="button"
+            disabled={busy || photos.length >= 10}
+            onClick={() => input.current?.click()}
+          >
+            <ImageIcon size={14} />
+            {busy ? "上传中…" : "插入图片"}
+          </button>
+          <button
+            className={`btn btn-sm${showLink ? " btn-active-soft" : ""}`}
+            type="button"
+            disabled={busy || photos.length >= 10}
+            onClick={() => setShowLink(!showLink)}
+          >
+            <LinkIcon size={14} />
+            {showLink ? "收起图链" : "从链接导入"}
+          </button>
+          <button
+            className={`btn btn-sm${library ? " btn-active-soft" : ""}`}
+            type="button"
+            disabled={busy}
+            onClick={() => void toggleLibrary()}
+          >
+            <FolderIcon size={14} />
+            {library ? "收起图片库" : "我的图片"}
+          </button>
         </div>
-      )}
-      <div className="chip-row">
-        <button
-          type="button"
-          className="btn btn-sm"
-          disabled={busy || value.includes(sparkEmojiTag)}
-          onClick={() => insertMarker(sparkEmojiTag)}
-        >
-          插入续火花
-        </button>
-        <input
-          type="file"
-          hidden
-          ref={input}
-          accept="image/jpeg,image/png,image/gif"
-          onChange={ev => {
-            const file = ev.target.files?.[0]
-            ev.target.value = ""
-            if (file) void upload(file)
-          }}
-        />
-        <button
-          className="btn btn-sm"
-          type="button"
-          disabled={busy || photos.length >= 10}
-          onClick={() => input.current?.click()}
-        >
-          {busy ? "上传中…" : "插入图片"}
-        </button>
-        <button
-          className="btn btn-sm"
-          type="button"
-          disabled={busy || photos.length >= 10}
-          onClick={() => setShowLink(!showLink)}
-        >
-          {showLink ? "收起图链" : "从链接导入"}
-        </button>
-        <button
-          className="btn btn-sm"
-          type="button"
-          disabled={busy}
-          onClick={() => void toggleLibrary()}
-        >
-          {library ? "收起图片库" : "我的图片"}
-        </button>
-        <span className="field-hint">{photos.length}/10 张 · PNG、JPEG、GIF · 每张 ≤ 5 MiB</span>
+        <span className="field-hint tabular">{photos.length}/10 张 · ≤ 5 MiB</span>
       </div>
+
       {showLink && (
-        <div className="chip-row">
+        <div className="link-import-bar">
           <input
             className="input"
             type="text"
             inputMode="url"
             aria-label="HTTPS 图片直链"
-            placeholder="粘贴 HTTPS 图片直链"
+            placeholder="粘贴 HTTPS 图片直链（支持 PNG / JPEG / GIF）"
             maxLength={2048}
             value={link}
             disabled={busy}
@@ -281,7 +304,7 @@ export function ImageEditor({ id, value, onChange, placeholder }: Props) {
             }}
           />
           <button
-            className="btn btn-sm"
+            className="btn btn-sm btn-primary"
             type="button"
             disabled={busy || !link.trim() || photos.length >= 10}
             onClick={() => void addImage(() => importImage(link.trim()))}
@@ -290,45 +313,105 @@ export function ImageEditor({ id, value, onChange, placeholder }: Props) {
           </button>
         </div>
       )}
+
+      {photos.length > 0 && (
+        <div className="editor-subpanel">
+          <div className="editor-subpanel-head">
+            <span>已插入图片（按位置顺序分条发送）</span>
+            <span className="field-hint tabular">{photos.length} 张</span>
+          </div>
+          <div className="spark-gallery">
+            {photos.map((m, i) => {
+              const num = unique.indexOf(m[1]) + 1
+              return (
+                <div className="spark-thumb" key={m[1] + i}>
+                  <span className="spark-thumb-badge tabular">#{num}</span>
+                  <Photo id={m[1]} />
+                  <button
+                    type="button"
+                    className="spark-thumb-btn spark-thumb-danger"
+                    onClick={() =>
+                      onChange(value.slice(0, m.index) + value.slice(m.index! + m[0].length))
+                    }
+                  >
+                    移除图片{num}
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
       {library && (
-        <div className="spark-gallery">
-          {library.length === 0 && (
-            <span className="field-hint">暂无图片，点击「插入图片」上传。</span>
-          )}
-          {library.slice(page * 6, page * 6 + 6).map(p => (
-            <div className="spark-thumb" key={p.id}>
-              <button type="button" onClick={() => insert(p.id)} aria-label="插入这张图片">
-                <Photo id={p.id} />
-              </button>
-              <button
-                type="button"
-                disabled={unique.includes(p.id)}
-                onClick={() => void remove(p.id)}
-              >
-                删除
-              </button>
+        <div className="editor-subpanel">
+          <div className="editor-subpanel-head">
+            <span>我的图片库（点击图片直接插入）</span>
+            <span className="field-hint tabular">共 {library.length} 张</span>
+          </div>
+          {library.length === 0 ? (
+            <div className="field-hint" style={{ padding: "8px 0" }}>
+              暂无图片，点击上方「插入图片」上传。
             </div>
-          ))}
-          {page > 0 && (
-            <button type="button" className="btn btn-sm" onClick={() => setPage(page - 1)}>
-              上一页
-            </button>
-          )}
-          {library.length > (page + 1) * 6 && (
-            <button type="button" className="btn btn-sm" onClick={() => setPage(page + 1)}>
-              下一页
-            </button>
+          ) : (
+            <>
+              <div className="spark-gallery">
+                {library.slice(page * 6, page * 6 + 6).map(p => (
+                  <div className="spark-thumb" key={p.id}>
+                    <button
+                      type="button"
+                      className="spark-thumb-pick"
+                      onClick={() => insert(p.id)}
+                      aria-label="插入这张图片"
+                    >
+                      <Photo id={p.id} />
+                    </button>
+                    <button
+                      type="button"
+                      className="spark-thumb-btn spark-thumb-danger"
+                      disabled={unique.includes(p.id)}
+                      onClick={() => void remove(p.id)}
+                    >
+                      {unique.includes(p.id) ? "使用中" : "删除"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+              {libTotalPages > 1 && (
+                <div className="pagination" style={{ marginTop: 10 }}>
+                  <span className="field-hint tabular">
+                    第 {page + 1} / {libTotalPages} 页
+                  </span>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      disabled={page <= 0}
+                      onClick={() => setPage(page - 1)}
+                    >
+                      上一页
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      disabled={page + 1 >= libTotalPages}
+                      onClick={() => setPage(page + 1)}
+                    >
+                      下一页
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}
+
       {error && (
-        <span role="alert" className="field-hint" style={{ color: "var(--danger)" }}>
-          {error}
-        </span>
+        <div role="alert" className="banner banner-danger" style={{ padding: "9px 12px", fontSize: 13 }}>
+          <span>{error}</span>
+        </div>
       )}
-      {photos.length > 0 && (
-        <span className="field-hint">文字与图片按位置分条发送。保存配置后生效。</span>
-      )}
-    </>
+    </div>
   )
 }

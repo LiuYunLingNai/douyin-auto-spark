@@ -222,7 +222,9 @@ select:disabled {
 /* Segmented Tab Bar */
 .tab-bar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
   gap: 6px;
   padding: 6px;
   background: var(--surface);
@@ -232,10 +234,18 @@ select:disabled {
   margin-bottom: 18px;
 }
 
+@media (min-width: 960px) {
+  .tab-bar {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}
+
 .tab-btn {
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  flex-shrink: 0;
   min-height: 40px;
   padding: 0 15px;
   border-radius: var(--radius-md);
@@ -244,6 +254,7 @@ select:disabled {
   color: var(--ink-secondary);
   font-size: 13.5px;
   font-weight: 550;
+  white-space: nowrap;
   transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
@@ -701,16 +712,36 @@ select:disabled {
   margin-top: 16px;
 }
 
-/* Toasts */
+/* Toasts (bottom-right so they never block topbar actions) */
 .toast-stack {
   position: fixed;
-  top: 14px;
-  right: 14px;
+  bottom: 18px;
+  right: 18px;
   z-index: 80;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-width: min(360px, calc(100vw - 28px));
+  max-width: min(360px, calc(100vw - 36px));
+}
+
+.diag-code-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.diag-code-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-strong);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink);
 }
 
 .toast {

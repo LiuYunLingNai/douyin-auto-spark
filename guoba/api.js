@@ -57,7 +57,9 @@ function diagnostics(s) {
     schedule: s.cfg.schedule,
     web: {
       listening: !!s.server?.listening,
-      port: s.cfg.web.port,
+      port: s.server?.address()?.port ?? (s.cfg.web.mountToTrss ? null : s.cfg.web.port),
+      mode: s.web?.prefix ? "mounted" : "standalone",
+      path: (s.web?.prefix || "") + "/",
       deployed: fs.existsSync(path.join(root, "web/dist/index.html")),
     },
     quotes: quoteCount,

@@ -1,22 +1,18 @@
 import plugin from "../../lib/plugins/plugin.js"
 import { createService, attach, active } from "./core/service.js"
 import { patterns, dispatch } from "./apps/douyin.js"
-import { api } from "./server/index.js"
+import { startWeb } from "./server/web.js"
 import { installCommand } from "./bridge/install.mjs"
 async function boot(options) {
   const s = createService(options)
+  try {
+    s.web = await startWeb(s, options?.bot ?? globalThis.Bot)
+    s.server = s.web.server
+  } catch (e) {
+    await s.close()
+    throw e
+  }
   attach(s)
-  const { host, port } = s.cfg.web
-  await new Promise(resolve => {
-    s.server = api(s)
-      .listen(port, host)
-      .once("listening", resolve)
-      .on("error", e => {
-        globalThis.logger?.error(`[抖音续火] 网页服务启动失败 ${e.code}`)
-        resolve()
-      })
-  })
-  s.server.unref()
   return s
 }
 class DouyinAutoSpark extends plugin {
@@ -43,9 +39,8 @@ class DouyinAutoSpark extends plugin {
     this.addCleanup(
       async () => {
         attach(null)
-        const stopped = new Promise(resolve => service.server.close(resolve))
-        service.server.closeAllConnections()
-        await Promise.all([service.close(), stopped])
+        await service.web.close()
+        await service.close()
       },
       async () => {
         service = await boot(options)

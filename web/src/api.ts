@@ -80,7 +80,8 @@ async function request<T>(
 
   let res: Response
   try {
-    res = await fetch(`/api/v1${path}${buildQuery(options?.query)}`, {
+    const url = new URL(`api/v1${path}${buildQuery(options?.query)}`, document.baseURI)
+    res = await fetch(url, {
       method,
       headers,
       body: bodyStr,

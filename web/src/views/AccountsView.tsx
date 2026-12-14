@@ -366,7 +366,18 @@ export function AccountsView({
                 </div>
 
                 <div className="field">
-                  <label className="field-label" htmlFor="acc-spark-emoji">原生续火花地址</label>
+                  <label className="field-label" htmlFor="acc-spark-emoji">
+                    <span>原生续火花地址</span>
+                    {activeAccount.sparkEmojiConfigured ? (
+                      activeAccount.sparkEmojiExpires && activeAccount.sparkEmojiExpires <= Date.now() ? (
+                        <span className="badge badge-danger">已过期</span>
+                      ) : (
+                        <span className="badge badge-ok">已配置</span>
+                      )
+                    ) : (
+                      <span className="badge badge-muted">未设置</span>
+                    )}
+                  </label>
                   <input
                     id="acc-spark-emoji"
                     className="input"
@@ -384,15 +395,19 @@ export function AccountsView({
                         ? `${activeAccount.sparkEmojiExpires <= Date.now() ? "已过期" : "有效期至"} ${formatBjDateTime(activeAccount.sparkEmojiExpires)}`
                         : "已设置，链接未声明到期时间"
                       : "尚未设置"}
-                    。使用「插入续火花」把它加入文案，留空保留现有地址。
+                    。用上方「插入续火花」加进文案，留空保留现有地址。
                   </span>
                   {activeAccount.sparkEmojiConfigured && (
-                    <label>
-                      <input type="checkbox" checked={clearSparkEmoji} onChange={ev => {
-                        setClearSparkEmoji(ev.target.checked)
-                        if (ev.target.checked) setSparkEmojiUrl("")
-                      }} />
-                      保存时清除续火花地址
+                    <label className="checkbox-row">
+                      <input
+                        type="checkbox"
+                        checked={clearSparkEmoji}
+                        onChange={ev => {
+                          setClearSparkEmoji(ev.target.checked)
+                          if (ev.target.checked) setSparkEmojiUrl("")
+                        }}
+                      />
+                      <span>保存时清除续火花地址</span>
                     </label>
                   )}
                 </div>

@@ -4,6 +4,7 @@ info:
   version: 2.0.0
 servers:
   - url: /api/v1
+  - url: /douyin-auto-spark/api/v1
 components:
   securitySchemes:
     bearer:

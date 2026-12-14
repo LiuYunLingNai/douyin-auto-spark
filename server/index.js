@@ -193,7 +193,7 @@ export const routes = [
   ],
   ["GET", "/statistics", "本人趋势", "days", ({ s, u, q }) => statistics(s, u, q.days)],
 ]
-export function api(s) {
+export function api(s, prefix = "") {
   const app = express()
   app.disable("x-powered-by")
   app.use((req, res, next) => {
@@ -267,12 +267,19 @@ export function api(s) {
   )
   const dist = path.join(root, "web/dist")
   app.use(express.static(dist, { redirect: false }))
-  app.get("/{*path}", (req, res) =>
-    fs.existsSync(path.join(dist, "index.html"))
-      ? res.sendFile(path.join(dist, "index.html"))
-      : res.status(503).type("text").send("续火后端运行中，个人 WebUI 尚未部署。"),
-  )
+  app.get("/{*path}", (req, res) => {
+    let html
+    try {
+      html = fs.readFileSync(path.join(dist, "index.html"), "utf8")
+    } catch (e) {
+      if (e.code !== "ENOENT") throw e
+      return res.status(503).type("text").send("续火后端运行中，个人 WebUI 尚未部署。")
+    }
+    res.type("html").send(html.replace("<head>", `<head><base href="${prefix}/">`))
+  })
+  app.use((req, res) => res.sendStatus(404))
   app.use((e, req, res, next) => {
+    if (res.headersSent) return res.end()
     const code =
       e instanceof Problem
         ? e.status

@@ -14,6 +14,7 @@ import {
   sourceLabel,
   taskStatusMeta,
 } from "../utils"
+import { CopyIcon } from "./Icons"
 import { Modal } from "./Modal"
 
 type TaskDetailModalProps = {
@@ -178,6 +179,7 @@ export function TaskDetailModal({
                   className="btn btn-sm"
                   onClick={() => void handleCopyReport()}
                 >
+                  <CopyIcon size={14} />
                   复制诊断报告
                 </button>
                 {canRetry ? (
@@ -233,23 +235,33 @@ export function TaskDetailModal({
             </div>
 
             {task.errors && task.errors.length > 0 ? (
-              <div className="banner banner-danger" style={{ marginTop: 12, flexDirection: "column", gap: 8 }}>
-                <div style={{ fontWeight: 700 }}>异常与上游错误码汇总（仅显示实际返回项）</div>
-                <div className="list-stack" style={{ gap: 6, width: "100%" }}>
+              <div className="diag-panel" style={{ marginTop: 12 }}>
+                <div className="diag-panel-head">
+                  <span>异常与上游错误码汇总</span>
+                  <span className="field-hint">仅显示实际返回项</span>
+                </div>
+                <div className="list-stack" style={{ gap: 8 }}>
                   {task.errors.map((err, idx) => {
                     const codes = formatDiagCodes(err)
                     return (
-                      <div key={idx} style={{ fontSize: 13 }}>
-                        <strong>
-                          {reasonText(err.reason) || err.reason || "发送异常"} ({err.count}条)
-                        </strong>
+                      <div key={idx} className="diag-panel-row">
+                        <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "baseline" }}>
+                          <strong style={{ fontSize: 13.5 }}>
+                            {reasonText(err.reason) || err.reason || "发送异常"}
+                          </strong>
+                          <span className="badge badge-danger tabular">{err.count} 条</span>
+                        </div>
                         {codes.length > 0 ? (
-                          <span className="mono" style={{ marginLeft: 8 }}>
-                            [{codes.join(" / ")}]
-                          </span>
+                          <div className="chip-row" style={{ marginTop: 6 }}>
+                            {codes.map(c => (
+                              <span key={c} className="diag-code-chip mono">
+                                {c}
+                              </span>
+                            ))}
+                          </div>
                         ) : null}
                         {err.detail ? (
-                          <div className="field-hint" style={{ marginTop: 2 }}>
+                          <div className="field-hint" style={{ marginTop: 5 }}>
                             详情：{detailText(err.detail)}
                           </div>
                         ) : null}

@@ -1520,7 +1520,7 @@
               diag.web.listening ? el("span", { className: "badge badge-ok" }, "监听中") : el("span", { className: "badge badge-danger" }, "未监听"),
               diag.web.deployed ? el("span", { className: "badge badge-ok" }, "前端已部署") : el("span", { className: "badge badge-warn" }, "前端未构建"),
             ),
-            el("div", { className: "muted tabular", style: { marginTop: "6px" } }, `监听端口：${diag.web.port}`),
+            el("div", { className: "muted tabular", style: { marginTop: "6px" } }, `${diag.web.mode === "mounted" ? "TRSS 共享" : "独立"}端口：${diag.web.port ?? "—"} · ${diag.web.path || "/"}`),
           ),
           el(
             "div",
@@ -1726,7 +1726,13 @@
                         "tr",
                         null,
                         el("td", null, `${reasonLabel(e.reason)} (${e.reason || "-"})`),
-                        el("td", { className: "mono" }, codes.length ? codes.join(" / ") : "无返回码"),
+                        el(
+                          "td",
+                          null,
+                          codes.length
+                            ? el("div", { className: "diag-code-list" }, ...codes.map(c => el("span", { className: "diag-code-pill" }, c)))
+                            : el("span", { className: "muted" }, "无返回码"),
+                        ),
                         el("td", null, detailLabel(e.detail) || "-"),
                         el("td", { className: "tabular" }, e.count),
                       )
@@ -1771,8 +1777,10 @@
                           "td",
                           null,
                           el("div", null, reasonLabel(it.reason)),
-                          codes.length ? el("div", { className: "mono", style: { color: "var(--danger)" } }, codes.join(" · ")) : null,
-                          it.detail ? el("div", { className: "muted" }, detailLabel(it.detail)) : null,
+                          codes.length
+                            ? el("div", { className: "diag-code-list" }, ...codes.map(c => el("span", { className: "diag-code-pill" }, c)))
+                            : null,
+                          it.detail ? el("div", { className: "muted", style: { marginTop: "3px" } }, detailLabel(it.detail)) : null,
                         ),
                         el("td", { className: "tabular muted" }, fmtDateTime(it.updated)),
                       )
